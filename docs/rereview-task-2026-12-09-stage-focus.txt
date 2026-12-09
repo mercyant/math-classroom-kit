@@ -1,0 +1,14 @@
+請依照 math-classroom-kit/AGENTS.md 的規範，對「2026-12-09 老師端『專注』簡報模式」做第 4 輪（複審）唯讀程式碼審核。
+
+請先閱讀：
+1. `docs/REVIEW-2026-12-09-stage-focus.md`（含第 1 輪處理）
+2. `docs/CODEX-REVIEW-2026-12-09-stage-focus.md`（第 1 輪意見）
+3. `git diff`：`src/main.ts`、`src/styles.css`；新檔 `tests/e2e/stage-focus.spec.ts`。第 4 輪：請確認第 3 輪 2 項阻擋（改用 `stageFocusBusy` 計數器、`queueFullscreen` 讓頂列全螢幕按鈕共用佇列）是否修好，以及前幾輪的修正仍成立。
+
+請確認第 1 輪 3 項阻擋是否確實修好、修法有沒有帶來新問題（特別是 `stageFocusChain`／`syncStageFullscreen` 的順序與使用者手勢、`routeSessionId()` 的比對、窄版 CSS）。
+
+請將結果清楚區分為：
+- 【阻擋（合併前必修）】：若沒有，請明確寫「無」。
+- 【應修／建議（可另案處理）】。
+
+全程使用繁體中文（台灣）。
