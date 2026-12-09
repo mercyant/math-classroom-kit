@@ -1,0 +1,5 @@
+你是唯讀審查者。請審查本 repo 新增的「解一元二次方程式・雙人大屏對戰」：
+shared/quad-duel.ts、src/quad-duel.ts、src/quad.css、tests/quad-duel.test.mjs，以及 src/main.ts 中與 quad 相關的變更（git diff）。
+先讀 docs/REVIEW-2026-12-09-quad-duel.md 了解需求與設計。
+重點：數學正確性（答案、化簡、是否可能多重正解或選項重複）、計時與凍結邏輯的競態、與既有遊戲區／路由的衝突、無障礙與觸控。
+請用繁體中文輸出，並分成三段：「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號、理由與建議修法。沒有阻擋就明寫「無阻擋」。

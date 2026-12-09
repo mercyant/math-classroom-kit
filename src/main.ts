@@ -54,6 +54,7 @@ import { DUEL_TEAM_NAME, type DuelTok } from '../shared/duel';
 import QRCode from 'qrcode';
 import { crossGameCardHtml, focusOptionHtml, renderCrossBoard } from './cross-board';
 import { crossDuelGameCardHtml, renderCrossDuel } from './cross-duel';
+import { quadDuelGameCardHtml, renderQuadDuel } from './quad-duel';
 import { crossAct, crossBoardHtml, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
 import { crossFocusById, isCrossFocus, type CrossFocusId } from '../shared/game-focus';
 import { homeworkAction, initHomeworkUi, leaveStudentSheet, openPlan, renderHomeworkDetail, renderHomeworkList, renderLearning, renderStudentSheet, studentHomeworkHtml } from './homework';
@@ -458,7 +459,7 @@ function raidGameCardHtml(g: RaidGame) {
     : '<p class="muted small-text">先到「班級」建立班級。</p>';
   return `<article class="course-card raid-game-card" data-testid="game-raid-${esc(g.lessonId.replace(/[a-z]$/, ''))}"><div class="course-thumb raid-game-thumb"><span>${esc(unit)}</span><strong>魔王<small>戰</small></strong><em>全班合作・整節題目</em></div><div class="course-details"><h3>${esc(g.title)}</h3><p>整節每個重點的題目都在裡面。按下就開戰：全班用 iPad 一起答題攻擊魔王，學生用平常的班級代碼＋座號登入。</p>${controls}</div></article>`;
 }
-let gameCategory: 'root' | 'raid' | 'cross' = 'root';
+let gameCategory: 'root' | 'raid' | 'cross' | 'quad' = 'root';
 let gameRaidGrade = 'all';
 function gamesStageHtml(raids: RaidGame[]) {
   if (gameCategory === 'raid') {
@@ -471,16 +472,20 @@ function gamesStageHtml(raids: RaidGame[]) {
         : '';
     return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>魔王戰</strong>（選單元）</span></div>${chips}<section class="game-unit" data-testid="game-raids"><div class="games-grid">${shown.map(raidGameCardHtml).join('') || '<p class="empty-state">這個年級還沒有魔王戰題庫。</p>'}</div></section>`;
   }
+  if (gameCategory === 'quad') {
+    return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>解一元二次方程式對戰</strong>（八年級 4-1、4-2）</span></div><section class="game-unit" data-testid="game-unit-g8-4"><div class="games-grid">${quadDuelGameCardHtml()}</div></section>`;
+  }
   if (gameCategory === 'cross') {
     return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>十字交乘對戰</strong>（八年級 3-2）</span></div><section class="game-unit" data-testid="game-unit-g8-3-2"><div class="games-grid">${crossGameCardHtml()}${crossLiveGameCardHtml(dashboard?.sessions || [])}${crossDuelGameCardHtml()}</div></section>`;
   }
-  return `<div class="drill-bar"><span class="drill-crumb"><strong>選擇遊戲類別</strong></span></div><div class="category-grid"><button type="button" class="category-card" data-action="game-cat" data-cat="raid" data-testid="game-category-raid"><div class="category-badge">魔王戰</div><div class="category-body"><strong>魔王戰：全班合作打怪</strong><span>整節重點題庫隨機抽題，全班 iPad 同時答題攻防</span><small>共 ${raids.length} 個單元可選 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="cross" data-testid="game-category-cross"><div class="category-badge">對戰</div><div class="category-body"><strong>十字交乘對戰（八上 3-2）</strong><span>大板教學工具、全班限時搶答、雙人大屏對戰</span><small>3 種互動玩法 ›</small></div></button></div>`;
+  return `<div class="drill-bar"><span class="drill-crumb"><strong>選擇遊戲類別</strong></span></div><div class="category-grid"><button type="button" class="category-card" data-action="game-cat" data-cat="raid" data-testid="game-category-raid"><div class="category-badge">魔王戰</div><div class="category-body"><strong>魔王戰：全班合作打怪</strong><span>整節重點題庫隨機抽題，全班 iPad 同時答題攻防</span><small>共 ${raids.length} 個單元可選 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="cross" data-testid="game-category-cross"><div class="category-badge">對戰</div><div class="category-body"><strong>十字交乘對戰（八上 3-2）</strong><span>大板教學工具、全班限時搶答、雙人大屏對戰</span><small>3 種互動玩法 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="quad" data-testid="game-category-quad"><div class="category-badge">對戰</div><div class="category-body"><strong>解一元二次方程式對戰（八上 4-1、4-2）</strong><span>雙人大屏對戰：因式分解法、平方根解法、配方法／公式解</span><small>1 種互動玩法 ›</small></div></button></div>`;
 }
 function renderGamesStage(preserve = false) {
   const host = document.querySelector('#games-stage');
   if (!host || !dashboard) return;
   const kept = new Map<string, { c?: string; d?: string; s?: string }>();
   let crossState: { session?: string; focus?: string; escalate?: boolean; team?: boolean; duelTime?: string } | null = null;
+  const quadTime = preserve && gameCategory === 'quad' ? host.querySelector<HTMLInputElement>('input[name="qd-card-time"]:checked')?.value : undefined;
   if (preserve) {
     for (const card of host.querySelectorAll<HTMLElement>('.raid-game-card[data-testid]')) {
       kept.set(card.dataset.testid || '', {
@@ -511,6 +516,13 @@ function renderGamesStage(preserve = false) {
       setOpt('[data-raid-class]', k.c);
       setOpt('[data-raid-difficulty]', k.d);
       setOpt('[data-raid-seconds]', k.s);
+    }
+  }
+  if (quadTime) {
+    const qt = host.querySelector<HTMLInputElement>(`input[name="qd-card-time"][value="${CSS.escape(quadTime)}"]`);
+    if (qt) {
+      qt.checked = true;
+      qt.dispatchEvent(new Event('change', { bubbles: true }));
     }
   }
   if (crossState) {
@@ -3394,6 +3406,11 @@ async function renderRoute() {
       return;
     }
     view = null;
+    if (/^\/games\/quad-duel(\?|$)/.test(currentRoute)) {
+      // 解一元二次方程式雙人大屏對戰：純前端
+      renderQuadDuel(app, currentRoute);
+      return;
+    }
     if (currentRoute.startsWith('/games/cross-duel')) {
       // 十字交乘雙人大屏對戰：純前端
       renderCrossDuel(app, currentRoute);
@@ -3436,7 +3453,8 @@ async function renderRoute() {
         void loadDashboard(() => version === routeVersion, true)
           .then(async (fresh) => {
             if (!fresh || version !== routeVersion || dashboardDigest === prevDigest) return;
-            if (currentRoute === '/games') renderGamesStage(true);
+            // 解一元二次方程式類別的內容和後端資料無關：不重繪，免得打斷正在點的入口
+            if (currentRoute === '/games') { if (gameCategory !== 'quad') renderGamesStage(true); }
             else if (currentRoute === '/dashboard' || currentRoute === '/') {
               renderActiveSessions();
               renderCourseList();
@@ -3802,7 +3820,7 @@ async function action(el: HTMLElement) {
     }
     case 'game-cat': {
       const cat = el.dataset.cat;
-      gameCategory = cat === 'raid' || cat === 'cross' ? cat : 'root';
+      gameCategory = cat === 'raid' || cat === 'cross' || cat === 'quad' ? cat : 'root';
       if (gameCategory !== 'raid') {
         raidPick++;
         if (document.querySelector('#modal-root [data-testid="game-raid-confirm"]')) closeModal();

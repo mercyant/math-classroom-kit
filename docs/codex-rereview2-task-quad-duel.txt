@@ -1,0 +1,4 @@
+你是唯讀審查者。這是「解一元二次方程式・雙人大屏對戰」的第 3 輪確認（只確認第 2 輪意見的處理）。
+第 2 輪意見在 docs/CODEX-REREVIEW-2026-12-09-quad-duel.md；處理方式寫在 docs/REVIEW-2026-12-09-quad-duel.md 的「Codex 審核處理（第 2 輪）」。
+請用 git diff（相對 main，含未追蹤檔）確認：shared/quad-duel.ts 的 quadDeck 三段備援與測試時長上限 180、tests/quad-duel.test.mjs 新回歸、src/quad-duel.ts 的 kbSide 焦點與暫停焦點、src/main.ts 背景更新不重繪 quad 類別，是否修好且沒有新回歸；數學上每題仍恰好一個正確選項。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」三段，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。
