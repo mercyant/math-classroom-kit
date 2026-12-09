@@ -1,0 +1,19 @@
+請依照 math-classroom-kit/AGENTS.md 的規範，對「2026-12-09 雷射筆一開就一直顯示的修正」做第 4 輪（複審）唯讀程式碼審核。請確認第 1 輪 4 項、第 2 輪 2 項與第 3 輪 2 項阻擋（pointerKind 限制只有手指接手手指、pointermove 啟動雷射需 button === 0）（見 `docs/CODEX-REVIEW-2026-12-09-laser.md` 與 REVIEW 檔的處理段落）是否修好、修法有沒有帶來新問題（特別是 window 層 pointerup／blur 監聽與 destroy 移除、setTool 先 commit 對畫筆存檔的影響）。
+
+請先閱讀：
+1. `AGENTS.md`
+2. `docs/REVIEW-2026-12-09-laser.md`
+3. `git diff`（工作區相對於 HEAD）：`src/board.ts`；新檔 `tests/e2e/laser.spec.ts`、修改 `tests/e2e/radicals.spec.ts`。
+
+請特別檢查：
+1. 雷射只在按住時顯示的邏輯是否正確（滑鼠、觸控、觸控筆、多點觸控、漏掉 pointerup）。
+2. 抬起後紅點消失、軌跡淡出、畫布最後一定清空；requestAnimationFrame 會不會停不下來或太早停。
+3. 游標 none／crosshair 的切換是否在所有結束路徑都恢復。
+4. 畫筆、橡皮擦、聚光等其他工具有沒有被影響。
+5. 測試涵蓋度。
+
+請將結果清楚區分為兩大類：
+- 【阻擋（合併前必修）】：若沒有，請明確寫「無」。
+- 【應修／建議（可另案處理）】。
+
+全程使用繁體中文（台灣）。

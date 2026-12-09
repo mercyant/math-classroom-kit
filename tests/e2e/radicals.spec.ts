@@ -260,9 +260,11 @@ test('2-2 classroom: students join with seat only, animation unlocks after resul
     .toContain('a-ex1--fig0');
   await teacher.page.getByTestId('tool-laser').click();
   await expect(teacher.page.getByTestId('tool-laser')).toHaveAttribute('aria-pressed', 'true');
-  // 雷射筆移動時留下軌跡，1.5 秒後仍看得到
+  // 雷射筆按住拖曳時留下軌跡，放開後 1.5 秒仍看得到（2026-12-09 起懸停不顯示）
   await teacher.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+  await teacher.page.mouse.down();
   for (let i = 1; i <= 20; i++) await teacher.page.mouse.move(box.x + box.width * (0.2 + i * 0.025), box.y + box.height * (0.3 + 0.15 * Math.sin(i / 3)));
+  await teacher.page.mouse.up();
   await teacher.page.waitForTimeout(1500);
   const lit = await teacher.page.locator('canvas.laser-trail').evaluate((cv: HTMLCanvasElement) => {
     const d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
