@@ -6125,3 +6125,58 @@ button.link {
   color: var(--brand, #4b50e6);
   margin-top: 2px;
 }
+
+/* ── 老師專注簡報模式：隱藏頂列與右側面板，簡報放到最大；翻頁列、白板工具與抽籤／搶答保留 ── */
+.focus-tools {
+  display: none;
+}
+.stage-focus {
+  grid-template-rows: minmax(0, 1fr);
+}
+.stage-focus .room-bar,
+.stage-focus .panel-col {
+  display: none;
+}
+.stage-focus .room-main,
+.stage-focus.big-screen .room-main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: clamp(4px, 0.6vw, 8px);
+  gap: 0;
+}
+.stage-focus .slide-stage {
+  border-radius: 12px;
+}
+.stage-focus .slide-head h1 {
+  font-size: clamp(24px, 2.8vw + 0.6vh, 48px);
+}
+.stage-focus .slide-body {
+  font-size: clamp(16px, 1.15vw + 0.4vh, 24px);
+}
+.stage-focus .focus-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.focus-page {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+/* 窄螢幕：頁碼點放到第二列，保留可捲動、可點的寬度（白板工具和翻頁鈕留在第一列） */
+@media (max-width: 900px) {
+  .stage-focus .slide-nav {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .stage-focus .slide-dots {
+    order: 10;
+    flex: 1 0 100%;
+  }
+}

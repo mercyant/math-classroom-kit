@@ -1453,7 +1453,7 @@ function renderSession() {
   if (own && !editing && a?.type !== 'canvas' && a?.type !== 'manipulate') draft = own.value;
   const total = view.lesson.slides.length;
   const hadQuizFocus = !teacher && app.classList.contains('quiz-focus');
-  app.className = `classroom ${teacher ? 'teacher-room' : 'student-room'} ${hadQuizFocus ? 'quiz-focus' : ''} ${screen ? 'big-screen' : ''} ${needsPanelFocus() ? 'show-panel' : ''} ${!teacher && a && s.activityOpen && (!own || editing) ? 'answering' : ''} ${!teacher && view.cross && s.cross ? 'xl-on' : ''} ${teacher && livePending()?.sessionId === s.id ? 'slide-syncing' : ''}`;
+  app.className = `classroom ${teacher ? 'teacher-room' : 'student-room'} ${hadQuizFocus ? 'quiz-focus' : ''} ${screen ? 'big-screen' : ''} ${teacher && stageFocus && stageFocusSession === s.id ? 'stage-focus' : ''} ${needsPanelFocus() ? 'show-panel' : ''} ${!teacher && a && s.activityOpen && (!own || editing) ? 'answering' : ''} ${!teacher && view.cross && s.cross ? 'xl-on' : ''} ${teacher && livePending()?.sessionId === s.id ? 'slide-syncing' : ''}`;
   const panel = teacher ? teacherPanel(a, screen) : studentPanel(a, index);
   // 重畫時（例如按「公布結果」）保留動畫的播放位置
   const oldVideo = document.querySelector<HTMLVideoElement>('.anim-focus video');
@@ -1463,7 +1463,7 @@ function renderSession() {
   // 同一頁、同一題重畫：記下捲動位置與正在輸入的格子，畫完放回去
   const keep = teacher ? null : keepStudentUi(`${s.id}:${index}:${a?.id ?? ''}:${studentTab}:${editing}`);
   const quizKeep = teacher ? null : saveQuizScroll();
-  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
+  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn('專注', 'stage-focus', 'quiet', 'expand', 'data-testid="stage-focus" title="簡報放大成全螢幕，保留畫筆等上課工具"')}${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}${teacher ? focusTools(index, total) : ''}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
   const stage = document.querySelector<HTMLElement>('#slide-stage')!;
   renderBuzzLayer();
   if (!teacher) mountHandPad();
@@ -1718,6 +1718,23 @@ function practiceCard() {
 /* ───────────── 課後形成性評量＋PK 戰＋錯題練習 ───────────── */
 /** 老師：大螢幕戰況／結果（課後檢核頁的投影片區）。 */
 let quizBoardOpen = true;
+/** 老師「專注簡報」模式：隱藏頂列與右側面板，簡報放到最大並進入瀏覽器全螢幕；翻頁列與白板工具保留。 */
+let stageFocus = false,
+  stageFocusSession = '', // 專注模式只屬於開啟它的那一堂課
+  stageFocusFullscreen = false; // 目前的全螢幕是不是專注模式自己開的（使用者自己開的不替他關）
+/** 全螢幕的進入／離開排成一列，每一步執行時才讀「最新的意圖」，晚到的請求不會套用過期的狀態。 */
+let stageFocusChain: Promise<void> = Promise.resolve();
+/** 佇列裡的全螢幕步驟正在執行：這段期間（以及之後已不在全螢幕）的 fullscreenchange 都是程式自己造成的，不當成老師按 Esc。 */
+let stageFocusBusy = 0;
+/** 專注模式與頂列「全螢幕」按鈕的全螢幕操作共用同一個佇列，彼此不會同時發出請求而搞錯歸屬。 */
+function queueFullscreen(step: () => Promise<void>) {
+  stageFocusChain = stageFocusChain.then(step, step);
+  return stageFocusChain;
+}
+/** 目前路由所在的課堂 ID（/session/:id 或 /screen/:id），不在課堂就是空字串。 */
+function routeSessionId() {
+  return currentRoute.match(/^\/(?:session|screen)\/([^/?#]+)/)?.[1] ?? '';
+}
 /** 學生：全班測驗目前看第幾題。 */
 let quizIndex = 0;
 /** 學生：PK、錯題練習上一題的對錯（錯題練習附解析）。 */
@@ -2717,6 +2734,42 @@ function gradingBar(a: Activity) {
   const auto = prefs.get('autoGrade', true);
   return `<section class="grading-bar" id="grading-bar"><div class="grading-status"><strong>${icon('stamp')}${redpen ? '第 2 層：紅筆批改' : '第 1 層：判斷對錯'}</strong><span>${graded.length}/${answers.length} 已批改${graded.length ? `・答對 ${right}` : ''}${review ? `・<b class="warn">${review} 需覆核</b>` : ''}${released ? `・${released} 已發回` : ''}</span>${grading.total ? `<span class="grading-progress"><i style="width:${Math.round((grading.done / grading.total) * 100)}%"></i></span>` : ''}</div><div class="tool-row">${btn(`${fastGrade() && answers.some((x) => hasWork(x.id)) ? 'AI 快速批改' : redpen ? 'AI 紅筆批改' : 'AI 判斷對錯'}${ungraded ? `（${ungraded}）` : ''}`, 'grade-all', 'primary', 'wand', `${ungraded ? '' : 'disabled'} data-testid="grade-all"`)}${btn(released && released === graded.length ? '收回批改' : '發回批改', 'release-grades', 'secondary', 'arrow', graded.length ? '' : 'disabled')}</div><label class="switch"><input type="checkbox" data-pref="redpen" ${redpen ? 'checked' : ''} data-testid="toggle-redpen"><span></span>第 2 層：依規準給分＋紅筆批註</label><label class="switch"><input type="checkbox" data-pref="autoGrade" ${auto ? 'checked' : ''}><span></span>收件後自動 AI 批改</label><label class="switch"><input type="checkbox" data-pref="fastGrade" ${fastGrade() ? 'checked' : ''} data-testid="toggle-fast"><span></span>快速批改：拍照作答依學生確認的辨識稿給分（不看圖、不畫紅筆）</label>${config.aiConfigured ? '' : '<p class="muted small-text">尚未設定 API key：會產生「模擬批改」供試用流程。</p>'}</section>`;
 }
+/** 專注模式才顯示的小工具：頁碼、抽籤、搶答、離開。一般模式由 CSS 隱藏（這些功能在右側面板也有）。 */
+function focusTools(index: number, total: number) {
+  return `<div class="focus-tools" role="group" aria-label="專注模式工具"><span class="focus-page" aria-hidden="true">${index + 1}/${total}</span>${btn('', 'draw', 'icon-btn', 'dice', 'aria-label="抽籤" title="抽籤"')}${btn('', 'buzz-open', 'icon-btn', 'bolt', 'aria-label="搶答" title="搶答"')}${btn('', 'stage-focus', 'icon-btn', 'x', 'data-testid="stage-focus-exit" aria-label="離開專注" title="離開專注（Esc）"')}</div>`;
+}
+function setStageFocus(on: boolean, sessionId = '') {
+  stageFocus = on && !!sessionId;
+  stageFocusSession = stageFocus ? sessionId : '';
+  app.classList.toggle('stage-focus', stageFocus);
+  return queueFullscreen(syncStageFullscreen);
+}
+/** 讓瀏覽器全螢幕跟上「現在」的專注意圖（在佇列裡依序執行）。 */
+async function syncStageFullscreen() {
+  stageFocusBusy++;
+  try {
+    if (stageFocus && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      stageFocusFullscreen = true;
+    } else if (!stageFocus && stageFocusFullscreen && document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // 不支援全螢幕（例如部分 iPad）或沒有使用者手勢（排隊等太久）：仍然隱藏頂列與面板
+  } finally {
+    stageFocusBusy--;
+  }
+  // 全螢幕真的結束了才放掉歸屬；還在全螢幕就保留，排在後面的一步才知道要替老師退出
+  if (!document.fullscreenElement) stageFocusFullscreen = false;
+}
+// 老師按 Esc 或系統手勢離開「專注模式開的」全螢幕時，一併離開專注模式。
+// 程式自己的請求／退出期間不算；晚到的舊事件若遇到已重新進入全螢幕（fullscreenElement 有值）也不算。
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && stageFocus && stageFocusFullscreen && !stageFocusBusy) {
+    stageFocusFullscreen = false;
+    void setStageFocus(false);
+  }
+});
 function toolbar() {
   return `<div class="teaching-toolbar" role="toolbar" aria-label="白板工具">${[
     ['cursor', 'cursor', '操作'],
@@ -3377,6 +3430,9 @@ async function renderRoute() {
   // 離開作業頁（QR code 連結）：停掉輪詢、中止在途請求，晚到的回覆不會畫回來
   if (!currentRoute.startsWith('/hw/')) leaveStudentSheet();
   if (!currentRoute.startsWith('/m/') && currentRoute !== '/mastery/me') leaveMastery();
+  // 離開課堂（返回、登出、切換頁面）就結束專注模式
+  // 換到另一堂課也一樣；同一堂課在一般／大屏之間切換則保留
+  if (stageFocus && routeSessionId() !== stageFocusSession) void setStageFocus(false);
   // 練功坊：每次換頁就先作廢老師端在途的回覆；離開練功坊再停掉學生作答的倒數
   workshopRouteChanged();
   if (!currentRoute.startsWith('/workshop')) leaveWorkshop();
@@ -4119,14 +4175,24 @@ async function action(el: HTMLElement) {
     case 'screen':
       await board?.flush();
       return navigate(`/${screenMode() ? 'session' : 'screen'}/${s.id}`);
+    case 'stage-focus':
+      // 路由已經離開這堂課（返回途中舊畫面還在）時不能再打開
+      if (routeSessionId() !== s.id) return;
+      return setStageFocus(!(stageFocus && stageFocusSession === s.id), s.id);
     case 'fullscreen':
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-      } catch {
-        toast('這個瀏覽器不支援全螢幕，可用「加入主畫面」開啟。');
-      }
-      return;
+      // 和專注模式共用佇列：專注模式的全螢幕步驟執行時，看得到老師自己開的全螢幕，不會誤認成自己的
+      return queueFullscreen(async () => {
+        stageFocusBusy++;
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {
+          toast('這個瀏覽器不支援全螢幕，可用「加入主畫面」開啟。');
+        } finally {
+          stageFocusBusy--;
+        }
+        if (!document.fullscreenElement) stageFocusFullscreen = false;
+      });
     case 'student-tab':
       studentTab = el.dataset.tab as 'slide' | 'answer';
       app.classList.toggle('show-panel', studentTab === 'answer');
@@ -5299,6 +5365,10 @@ document.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).matches('input,textarea,select,[data-point]') || !view) return;
   if (e.key === 'Escape' && figZoom) {
     document.querySelector<HTMLElement>('[data-action="close-figure"]')?.click();
+    return;
+  }
+  if (e.key === 'Escape' && stageFocus) {
+    void setStageFocus(false);
     return;
   }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
