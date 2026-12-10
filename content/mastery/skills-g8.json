@@ -1,0 +1,302 @@
+[
+  {
+    "id": "G8-2-2-01",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-2",
+    "name": "根式的乘除與最簡根式",
+    "curriculum_codes": ["N-8-1", "n-IV-5"],
+    "prereq_ids": [],
+    "tip_md": "口訣：係數乘係數、根號內乘根號內；遇到 $\\sqrt{a^2 b}$ 要把完全平方因數 $a$ 提出到根號外，分母不可留根號。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-2 根式的運算）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2201
+  },
+  {
+    "id": "G8-2-2-02",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-2",
+    "name": "根式的加減與同類方根",
+    "curriculum_codes": ["N-8-1", "n-IV-5"],
+    "prereq_ids": ["G8-2-2-01"],
+    "tip_md": "口訣：加減前先全部化成最簡根式！只有根號內數字相同的「同類方根」才能合併係數，絕對不能把根號內直接相加減。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-2 同類方根合併）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2202
+  },
+  {
+    "id": "G8-2-2-03",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-2",
+    "name": "分母有理化與平方差應用",
+    "curriculum_codes": ["N-8-1", "n-IV-5"],
+    "prereq_ids": ["G8-2-2-01"],
+    "tip_md": "口訣：分母是單一根式 $\\sqrt{a}$ 就上下同乘 $\\sqrt{a}$；分母是 $\\sqrt{a}+\\sqrt{b}$ 就上下同乘共軛根式 $\\sqrt{a}-\\sqrt{b}$，利用平方差 $(\\sqrt{a})^2-(\\sqrt{b})^2=a-b$ 去根號。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-2 分母有理化）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2203
+  },
+  {
+    "id": "G8-2-2-04",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-2",
+    "name": "根式混合、大小比較與進階化簡",
+    "curriculum_codes": ["N-8-1", "n-IV-5"],
+    "prereq_ids": ["G8-2-2-02", "G8-2-2-03"],
+    "tip_md": "口訣：正數比大小可「全部平方」或把係數移進根號；完全平方展開 $(a\\pm b)^2=a^2\\pm 2ab+b^2$ 別漏掉中間項 $2ab$。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-2 根式進階）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2204
+  },
+  {
+    "id": "G8-2-3-01",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-3",
+    "name": "畢氏定理基本計算與邊長判斷",
+    "curriculum_codes": ["S-8-6", "s-IV-7"],
+    "prereq_ids": ["G8-2-2-01"],
+    "tip_md": "口訣：先找出直角對面的最長邊「斜邊 $c$」！已知兩股求斜邊用 $\\sqrt{a^2+b^2}$；已知斜邊與一股求另一股用 $\\sqrt{c^2-a^2}$，最後記得把根式化到最簡。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-3 畢氏定理）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2301
+  },
+  {
+    "id": "G8-2-3-02",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-3",
+    "name": "斜邊上的高與複合直角三角形",
+    "curriculum_codes": ["S-8-6", "s-IV-7"],
+    "prereq_ids": ["G8-2-3-01"],
+    "tip_md": "口訣：直角三角形斜邊上的高 $h = \\dfrac{\\text{兩股乘積}}{\\text{斜邊}}$（面積兩算法：$\\frac{1}{2}ab=\\frac{1}{2}ch$）；雙三角形題優先找「共用邊」。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-3 斜邊上的高）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2302
+  },
+  {
+    "id": "G8-2-3-03",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-3",
+    "name": "直角坐標平面兩點距離",
+    "curriculum_codes": ["G-8-1", "s-IV-7"],
+    "prereq_ids": ["G8-2-3-01"],
+    "tip_md": "口訣：兩點 $(x_1,y_1)$、$(x_2,y_2)$ 的距離，先算水平差 $|x_2-x_1|$ 與鉛直差 $|y_2-y_1|$，再套 $\\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-3 兩點距離公式）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2303
+  },
+  {
+    "id": "G8-2-3-04",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "2-3",
+    "name": "摺疊、立體展開與畢氏生活應用",
+    "curriculum_codes": ["S-8-6", "s-IV-7"],
+    "prereq_ids": ["G8-2-3-01", "G8-2-3-03"],
+    "tip_md": "口訣：摺紙必有「等長線段移過去」與未知股設 $x$、另一段寫成 $(L-x)$；立體最短路徑一定要「把經過的兩個面攤平」再算直線斜邊！",
+    "study_links": [
+      { "label": "八上視覺化教材（2-3 摺疊與立體展開）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 2304
+  },
+  {
+    "id": "G8-3-1-01",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-1",
+    "name": "因式、倍式與公因式判別",
+    "curriculum_codes": ["A-8-4", "a-IV-6"],
+    "prereq_ids": [],
+    "tip_md": "口訣：$A=B\\times Q$ 且餘式為 $0$ 時，$B$ 和 $Q$ 是 $A$ 的「因式」，$A$ 是「倍式」（小心別把因式與倍式講反）。找公因式取「共同因式最低次方」。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-1 因式與倍式）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3101
+  },
+  {
+    "id": "G8-3-1-02",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-1",
+    "name": "提公因式法因式分解（含變號與分組）",
+    "curriculum_codes": ["A-8-4", "a-IV-6"],
+    "prereq_ids": ["G8-3-1-01"],
+    "tip_md": "口訣：提出整塊公因式時，某項整塊被提走會留下「隱形的 $1$」不能變 $0$！遇 $(b-a)$ 改成 $-(a-b)$ 即可對齊公因式，提出後檢查括號內是否還有公因數。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-1 提公因式）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3102
+  },
+  {
+    "id": "G8-3-1-03",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-1",
+    "name": "平方差公式因式分解",
+    "curriculum_codes": ["A-8-4", "a-IV-6"],
+    "prereq_ids": ["G8-3-1-02"],
+    "tip_md": "口訣：$A^2-B^2=(A+B)(A-B)$！先提公因式再套平方差；遇到 $A^2+B^2$ 加號通常不能再用實係數平方差分解。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-1 平方差分解）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3103
+  },
+  {
+    "id": "G8-3-1-04",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-1",
+    "name": "完全平方公式與分組綜合分解",
+    "curriculum_codes": ["A-8-4", "a-IV-6"],
+    "prereq_ids": ["G8-3-1-02", "G8-3-1-03"],
+    "tip_md": "口訣：三項檢查頭尾平方後，務必驗證中間項是否等於 $\\pm 2AB$；四項若兩兩分組不通，試試「三一分組」（前三項配完全平方，再配第四項平方差）。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-1 乘法公式分解）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3104
+  },
+  {
+    "id": "G8-3-2-01",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-2",
+    "name": "十字交乘法（首項係數為 1）",
+    "curriculum_codes": ["A-8-5", "a-IV-6"],
+    "prereq_ids": ["G8-3-1-01"],
+    "tip_md": "口訣：對 $x^2+bx+c$，找兩數「乘起來是常數項 $c$、加起來是一次項 $b$」。常數項為正時兩數同號；常數項為負時兩數異號、絕對值大跟 $b$ 同號。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-2 十字交乘法）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3201
+  },
+  {
+    "id": "G8-3-2-02",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-2",
+    "name": "十字交乘法（首項係數不為 1）",
+    "curriculum_codes": ["A-8-5", "a-IV-6"],
+    "prereq_ids": ["G8-3-2-01"],
+    "tip_md": "口訣：對 $ax^2+bx+c$，左欄拆 $ax^2$、右欄拆 $c$，「交叉相乘再相加」必須等於中間項 $bx$，寫答案時則是「橫著看」成 $(px+m)(qx+n)$。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-2 進階十字交乘）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3202
+  },
+  {
+    "id": "G8-3-2-03",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-2",
+    "name": "先提公因式或負號再十字交乘",
+    "curriculum_codes": ["A-8-5", "a-IV-6"],
+    "prereq_ids": ["G8-3-1-02", "G8-3-2-02"],
+    "tip_md": "口訣：分解第一動永遠看有沒有公因數或首項負號！把負號與公因數提出後，括號內每一項要變號，再做十字交乘才會又快又準。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-2 提負號與公因式）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3203
+  },
+  {
+    "id": "G8-3-2-04",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "3-2",
+    "name": "整體代換、拼圖面積與進階十字交乘",
+    "curriculum_codes": ["A-8-5", "a-IV-6"],
+    "prereq_ids": ["G8-3-2-03"],
+    "tip_md": "口訣：看到重複出現的括號（如 $(x-1)$）或 $x^4$ 雙二次式，先設 $A=\\dots$ 做整體代換；分解到最後一定要檢查括號裡是否還能再平方差或提公因式。",
+    "study_links": [
+      { "label": "八上視覺化教材（3-2 整體代換與應用）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 3204
+  },
+  {
+    "id": "G8-4-1-01",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第4章 一元二次方程式",
+    "section": "4-1",
+    "name": "一元二次方程式意義與代入檢驗",
+    "curriculum_codes": ["A-8-6", "a-IV-7"],
+    "prereq_ids": ["G8-3-1-01"],
+    "tip_md": "口訣：整理移項後 $x^2$ 項係數不可為 $0$ 才是一元二次方程式；檢驗某數是不是解，直接代入看等號兩邊是否相等（或已知一解代入求未知係數）。",
+    "study_links": [
+      { "label": "八上視覺化教材（4-1 方程式意義與解）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 4101
+  },
+  {
+    "id": "G8-4-1-02",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第4章 一元二次方程式",
+    "section": "4-1",
+    "name": "提公因式法解一元二次方程式",
+    "curriculum_codes": ["A-8-6", "a-IV-7"],
+    "prereq_ids": ["G8-3-1-02", "G8-4-1-01"],
+    "tip_md": "口訣：嚴禁兩邊直接同除含 $x$ 的式子（會漏掉解 $0$ 或共同因式的根）！先移項讓右邊變 $0$，再提公因式化成 $A\\times B=0$，得 $A=0$ 或 $B=0$。",
+    "study_links": [
+      { "label": "八上視覺化教材（4-1 提公因式解法）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 4102
+  },
+  {
+    "id": "G8-4-1-03",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第4章 一元二次方程式",
+    "section": "4-1",
+    "name": "乘法公式與十字交乘法解一元二次方程式",
+    "curriculum_codes": ["A-8-6", "a-IV-7"],
+    "prereq_ids": ["G8-3-1-03", "G8-3-2-02", "G8-4-1-01"],
+    "tip_md": "口訣：右邊不是 $0$ 時，不能直接拆成兩括號！務必先展開移項讓右邊等於 $0$，再用十字交乘或乘法公式分解求解（重根兩根相同）。",
+    "study_links": [
+      { "label": "八上視覺化教材（4-1 十字交乘解法）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 4103
+  },
+  {
+    "id": "G8-4-1-04",
+    "grade": 8,
+    "book": "B3",
+    "chapter": "第4章 一元二次方程式",
+    "section": "4-1",
+    "name": "係數化簡與一元二次方程式應用",
+    "curriculum_codes": ["A-8-6", "a-IV-7"],
+    "prereq_ids": ["G8-4-1-02", "G8-4-1-03"],
+    "tip_md": "口訣：方程式有分數先同乘分母、有公因數可先同除「非零常數」；應用問題解出兩根後，別忘了檢查邊長／人數必須大於 $0$（合不合理）。",
+    "study_links": [
+      { "label": "八上視覺化教材（4-1 化簡與應用）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 4104
+  }
+]

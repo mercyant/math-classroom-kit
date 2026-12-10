@@ -40,6 +40,14 @@ build.on('exit', (code) => {
       return;
     }
   }
+  if (process.env.MCK_MASTERY_SEED === '1' || process.env.MCK_MASTERY_SEED === 'fixture') {
+    const extra = process.env.MCK_MASTERY_SEED === 'fixture' ? ['--fixture'] : [];
+    const mseed = spawnSync(process.execPath, [path.join(root, 'scripts/mastery-seed.mjs'), '--local', ...extra, ...persist], { cwd: root, stdio: 'inherit', windowsHide: true });
+    if (mseed.status !== 0) {
+      process.exitCode = mseed.status || 1;
+      return;
+    }
+  }
   const worker = spawn(
     process.execPath,
     [

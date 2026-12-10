@@ -46,7 +46,7 @@ export interface WorkshopEnv {
 export interface WorkshopWho {
   user: User;
   classes?: { id: string; name: string; seats: number }[];
-  classroom?: { id: string; name: string; seats: number };
+  classroom?: { id: string; name: string; seats: number; requireCode?: boolean };
 }
 export interface WorkshopContext {
   env: WorkshopEnv;

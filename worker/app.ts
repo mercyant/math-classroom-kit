@@ -1467,7 +1467,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
       const cl = user.classId ? state.classes[user.classId] : undefined;
       // 班級刪掉了：當成沒登入
       assert(cl, '請先登入', 401);
-      return json({ who: { user, classroom: { id: cl.classroom.id, name: cl.classroom.name, seats: cl.classroom.seats } } });
+      return json({ who: { user, classroom: { id: cl.classroom.id, name: cl.classroom.name, seats: cl.classroom.seats, requireCode: !!cl.classroom.requireCode } } });
     }
     // 這個請求用到的封存課堂先載入（其他封存的課不讀，請求才快）
     const imageMatch = path.match(/^\/api\/images\/([\w-]+)$/);

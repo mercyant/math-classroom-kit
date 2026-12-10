@@ -1,0 +1,638 @@
+/* 個人化線上精熟評量系統（學生 /m/<token> 與教師戰情室 #/mastery） */
+.ms-student {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--paper);
+}
+
+.ms-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.ms-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.ms-id-group,
+.ms-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ms-seat-badge {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+.ms-main {
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  max-width: 1020px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.ms-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5ff 100%);
+}
+
+.ms-hero h2 {
+  margin: 0 0 6px;
+}
+
+.ms-hero p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.ms-lights-summary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ms-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.ms-pill.st-unknown {
+  color: #475569;
+  background: #f8fafc;
+}
+.ms-pill.st-struggling {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.ms-pill.st-familiar {
+  color: #a16207;
+  background: #fefce8;
+  border-color: #fde68a;
+}
+.ms-pill.st-proficient {
+  color: #15803d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.ms-pill.st-mastered {
+  color: #6d28d9;
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+.ms-pill.st-due {
+  color: #0f766e;
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+
+.ms-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ms-sec-head h3,
+.ms-sec-head h2 {
+  margin: 0;
+}
+
+.ms-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.ms-pack-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.ms-prog-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-top: 4px;
+}
+
+.ms-mistake-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.ms-mistake-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.ms-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 10px;
+}
+
+.ms-skill-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  border-left: 5px solid #cbd5e1;
+}
+.ms-skill-card.st-struggling {
+  border-left-color: #ef4444;
+}
+.ms-skill-card.st-familiar {
+  border-left-color: #eab308;
+}
+.ms-skill-card.st-proficient {
+  border-left-color: #22c55e;
+}
+.ms-skill-card.st-mastered {
+  border-left-color: #8b5cf6;
+}
+
+.ms-skill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-skill-card h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.ms-last-mistake {
+  margin: 0;
+  font-size: 12.5px;
+  color: #9a3412;
+  background: #fff7ed;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.ms-skill-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.ms-study-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-study-btn {
+  font-size: 12.5px;
+  padding: 5px 10px;
+  min-height: 32px;
+}
+
+/* ───── 練習畫面 ───── */
+.ms-practice {
+  display: grid;
+  gap: 14px;
+}
+
+.ms-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ms-q-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-prev-note {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.ms-stem-box {
+  font-size: 18px;
+  line-height: 1.7;
+  padding: 8px 4px;
+}
+
+.ms-img-box {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+.ms-img-box img {
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+}
+
+.ms-fig-wrap {
+  text-align: center;
+}
+.ms-fig {
+  max-width: 100%;
+  max-height: 240px;
+}
+
+.ms-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .ms-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ms-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 54px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  text-align: left;
+  transition: border-color 0.12s, background 0.12s;
+}
+.ms-choice-btn:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: #f5f9ff;
+}
+
+.ms-choice-lbl {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.ms-choice-txt {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.ms-numeric-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.ms-num-label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.ms-num-input {
+  width: 100%;
+  min-height: 46px;
+  font-size: 20px;
+  padding: 8px 12px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ms-num-preview {
+  min-height: 34px;
+  font-size: 18px;
+  padding: 4px 8px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  display: flex;
+  align-items: center;
+}
+
+.ms-keypad {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ms-key {
+  min-width: 48px;
+  min-height: 44px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.ms-hints-box {
+  display: grid;
+  gap: 8px;
+}
+
+.ms-hint-item {
+  background: #eff6ff;
+  border-left: 4px solid var(--blue);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14.5px;
+}
+
+.ms-intervention {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.ms-prereq-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-feedback {
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+.ms-feedback.ok {
+  background: #f0fdf4;
+  border: 2px solid #86efac;
+}
+.ms-feedback.bad {
+  background: #fef2f2;
+  border: 2px solid #fca5a5;
+}
+.ms-feedback.warn {
+  background: #fffbeb;
+  border: 2px solid #fcd34d;
+}
+
+.ms-fb-head,
+.ms-fb-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ms-sol-box {
+  background: #ffffffbb;
+  padding: 10px 12px;
+  border-radius: 10px;
+  line-height: 1.6;
+}
+
+.ms-trap {
+  margin: 0;
+  color: #b45309;
+  font-size: 14px;
+}
+
+.ms-waiting-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  border: 2px solid #bfdbfe;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+}
+
+/* ───── 教師端熱力矩陣與護照卡 PDF ───── */
+.ms-provision-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ms-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.ms-matrix-wrap {
+  max-height: 62vh;
+  overflow: auto;
+}
+
+.ms-matrix {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.ms-matrix th,
+.ms-matrix td {
+  border: 1px solid var(--line);
+  padding: 6px 5px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ms-matrix thead th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  z-index: 2;
+}
+
+.ms-stu-link {
+  font-weight: 800;
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.ms-cell.st-struggling {
+  background: #fee2e2;
+}
+.ms-cell.st-familiar {
+  background: #fef9c3;
+}
+.ms-cell.st-proficient {
+  background: #dcfce7;
+}
+.ms-cell.st-mastered {
+  background: #ede9fe;
+}
+
+.ms-stu-modal {
+  display: grid;
+  gap: 12px;
+}
+.ms-stu-modal-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ms-pack-modal {
+  display: grid;
+  gap: 12px;
+}
+.ms-chk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.ms-chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* PDF 截圖排版 */
+.ms-print-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+}
+.ms-card-page {
+  width: 794px;
+  height: 1123px;
+  padding: 28px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.ms-pcard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.ms-pcard {
+  border: 2px dashed #94a3b8;
+  border-radius: 12px;
+  padding: 12px 14px;
+  height: 245px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 10px;
+}
+.ms-pcard-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 6px;
+}
+.ms-pcard-top b {
+  background: #1f2a56;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.ms-pcard-top strong {
+  font-size: 20px;
+}
+.ms-pcard-top small {
+  margin-left: auto;
+  color: #64748b;
+}
+.ms-pcard-body {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ms-pcard-body p {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
+}
+.ms-pcard-body small {
+  font-size: 10.5px;
+  color: #64748b;
+}

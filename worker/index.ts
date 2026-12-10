@@ -23,6 +23,7 @@ import type { Vault } from './ai';
 import { checkOrigin, hash } from './security';
 import { HttpError, assert } from './validation';
 import { handleWorkshop, type D1Like, type WorkshopWho } from './workshop';
+import { handleMastery } from './mastery';
 import type { R2Like } from './photos';
 
 /** Cloudflare 執行環境提供的 WebSocket 介面（只宣告這裡用到的部分）。 */
@@ -471,12 +472,14 @@ export default {
     // 課本截圖只能經由 /api/assets（需登入）讀取。
     if (url.pathname.startsWith('/lesson-assets/')) return new Response('Not found', { status: 404 });
     const classroom = () => env.CLASSROOM.get(env.CLASSROOM.idFromName(env.APP_INSTANCE || 'default'));
-    // 數感練功坊：在 Worker 裡處理（D1），不進課堂的 Durable Object 佇列；身分照樣問 Durable Object
+    // 數感練功坊與個人精熟館：在 Worker 裡處理（D1），不進課堂的 Durable Object 佇列；身分照樣問 Durable Object
     const response = url.pathname.startsWith('/api/practice/')
       ? await handleWorkshop(request, { env, whoami: () => practiceWhoami(request, classroom()) })
-      : url.pathname.startsWith('/api/')
-        ? await classroom().fetch(request)
-        : await env.ASSETS.fetch(request);
+      : url.pathname.startsWith('/api/mastery/')
+        ? await handleMastery(request, { env, whoami: () => practiceWhoami(request, classroom()) })
+        : url.pathname.startsWith('/api/')
+          ? await classroom().fetch(request)
+          : await env.ASSETS.fetch(request);
     // WebSocket 升級回應必須原樣傳回，不能重新包裝。
     if (response.status === 101) return response;
     const secured = new Response(response.body, response);
@@ -501,7 +504,8 @@ export default {
       url.pathname.startsWith('/api/') &&
       !url.pathname.startsWith('/api/images/') &&
       !url.pathname.startsWith('/api/assets/') &&
-      !url.pathname.startsWith('/api/practice/images/')
+      !url.pathname.startsWith('/api/practice/images/') &&
+      !url.pathname.startsWith('/api/mastery/images/')
     )
       secured.headers.set('Cache-Control', 'no-store');
     return secured;

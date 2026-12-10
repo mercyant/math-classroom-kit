@@ -59,6 +59,8 @@ import { crossFocusById, isCrossFocus, type CrossFocusId } from '../shared/game-
 import { homeworkAction, initHomeworkUi, leaveStudentSheet, openPlan, renderHomeworkDetail, renderHomeworkList, renderLearning, renderStudentSheet, studentHomeworkHtml } from './homework';
 import { initWorkshopUi, leaveStudentWorkshop, leaveWorkshop, workshopRouteChanged, renderStudentWorkshop, renderWorkshop, resetWorkshop, studentWorkshopHtml, workshopAction } from './workshop';
 import './workshop.css';
+import { initMasteryUi, leaveMastery, masteryAction, renderStudentMastery, renderTeacherMastery, resetMastery, studentMasteryEntryHtml } from './mastery';
+import './mastery.css';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const BRAND = '數感課堂';
@@ -235,6 +237,7 @@ const NAV: [string, string, string][] = [
   ['learning', 'target', '學習'],
   ['homework', 'pen', '作業'],
   ['workshop', 'bolt', '練功坊'],
+  ['mastery', 'spark', '精熟館'],
   ['games', 'dice', '遊戲區'],
   ['settings', 'settings', '設定'],
 ];
@@ -1952,6 +1955,25 @@ initRaidUi({ esc, md, btn, icon, figure: (svg) => quizFigure(svg), serverTime, r
 initRaidAct({ api, view: () => view, route: () => routeVersion, refresh: () => refreshRaid(), resync: () => void refreshSession(), toast: (m) => toast(m), playCorrect });
 initHomeworkUi({ toast, modal, closeModal, navigate, shell, classes: () => dashboard?.classes || [] });
 initWorkshopUi({ toast, modal, closeModal, navigate, shell, classes: () => dashboard?.classes || [], brand: () => brand(), userId: () => user?.id || '' });
+initMasteryUi({
+  toast,
+  modal,
+  closeModal,
+  navigate,
+  shell,
+  classes: () => dashboard?.classes || [],
+  userId: () => user?.id || '',
+  playCorrect,
+  onLeaveToLogin: () => {
+    if (location.pathname.startsWith('/m/')) history.replaceState(null, '', '/');
+    if (user?.role === 'student') navigate('/student');
+    else if (user?.role === 'teacher') navigate('/dashboard');
+    else {
+      location.hash = '/student';
+      landing('student');
+    }
+  },
+});
 initDuelUi({ esc, btn, icon, serverTime });
 /* ───────────── 根式步驟格鬥 ───────────── */
 /** 學生作答回應的 revision：比它舊的推送不蓋掉本機的題目。 */
@@ -3097,8 +3119,8 @@ function applyView(next: SessionView | { session: null }, route: string): Promis
 }
 async function applyViewNow(next: SessionView | { session: null }, route: string) {
   if (!user || route !== currentRoute) return;
-  // 學生在練功坊作答：課堂畫面不蓋過去（進練功坊時已關掉即時連線，這裡再擋一次晚到的推送）
-  if (user.role === 'student' && currentRoute.startsWith('/workshop')) return;
+  // 學生在練功坊或個人精熟館作答：課堂畫面不蓋過去
+  if (user.role === 'student' && (currentRoute.startsWith('/workshop') || currentRoute.startsWith('/m/') || currentRoute === '/mastery/me')) return;
   {
     if (!next.session) {
       if (user.role === 'student') {
@@ -3126,7 +3148,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
     if (viewSignature(n) !== viewSignature(view)) {
       await board?.flush();
       // 等白板存檔期間換了頁（例如學生點進練功坊）：不畫課堂
-      if (route !== currentRoute || (user?.role === 'student' && currentRoute.startsWith('/workshop'))) return;
+      if (route !== currentRoute || (user?.role === 'student' && (currentRoute.startsWith('/workshop') || currentRoute.startsWith('/m/') || currentRoute === '/mastery/me'))) return;
       // 等待期間老師可能又換了頁、或換頁已經送完：重新對一次
       syncPendingSlide(n);
       keepLocalInk(n);
@@ -3251,8 +3273,10 @@ const homeworkOwner = () => (user?.role === 'student' ? `${user.id}:${user.class
 function clearStudentHomework() {
   homeworkHtml = { who: '', at: 0, html: '' };
   workshopListHtml = { who: '', at: 0, html: '' };
-  // 練功坊：學生作答狀態、老師端的題庫／成績／組卷籃都清掉（共用 iPad 換人）
+  masteryCardHtml = { who: '', at: 0, html: '' };
+  // 練功坊與精熟館：學生作答狀態、老師端的題庫／成績／組卷籃都清掉（共用 iPad 換人）
   resetWorkshop();
+  resetMastery();
   // 打開中的作業頁（QR code 連結）也一起作廢：計時器、在途請求、畫面上的照片網址
   leaveStudentSheet();
 }
@@ -3284,17 +3308,32 @@ async function showStudentWorkshop() {
   // 在回家作業清單之後才呼叫，所以排在它下面
   main.insertAdjacentHTML('beforeend', workshopListHtml.html);
 }
+let masteryCardHtml = { who: '', at: 0, html: '' };
+async function showStudentMasteryEntry() {
+  const who = homeworkOwner();
+  if (!who) return;
+  if (masteryCardHtml.who !== who || Date.now() - masteryCardHtml.at > 30_000) {
+    const html = await studentMasteryEntryHtml();
+    if (homeworkOwner() !== who) return;
+    masteryCardHtml = { who, at: Date.now(), html };
+  }
+  const main = document.querySelector('.waiting-room main');
+  if (!main || masteryCardHtml.who !== who || !masteryCardHtml.html || main.querySelector('.ms-waiting-card')) return;
+  main.insertAdjacentHTML('beforeend', masteryCardHtml.html);
+}
 function studentWaiting() {
   app.className = 'waiting-room';
   app.innerHTML = `<header>${brand()}${btn('登出', 'logout', 'quiet', 'logout')}</header><main><div class="waiting-graph" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>你已入座，<br>等老師開始上課。</h1><p>${esc(user?.name)}・畫面會自動更新。</p></main>`;
-  // 先作業、後練功坊（練功坊在回家作業下方）
-  void showStudentHomework().finally(() => void showStudentWorkshop());
+  // 先作業、後練功坊、最後個人精熟入口
+  void showStudentHomework()
+    .finally(() => void showStudentWorkshop())
+    .finally(() => void showStudentMasteryEntry());
 }
 async function loadStudent() {
   const route = currentRoute;
   const result = await api<SessionView | { session: null }>('/student/session');
-  // 等回覆期間學生點進了練功坊（或換頁）：不畫課堂、不重連
-  if (route !== currentRoute || currentRoute.startsWith('/workshop/')) return;
+  // 等回覆期間學生點進了練功坊／個人精熟館（或換頁）：不畫課堂、不重連
+  if (route !== currentRoute || currentRoute.startsWith('/workshop/') || currentRoute.startsWith('/m/') || currentRoute === '/mastery/me') return;
   if (result.session) {
     view = result as SessionView;
     studentSlide = view.session.slideIndex;
@@ -3321,10 +3360,11 @@ async function renderRoute() {
   const version = ++routeVersion;
   // 遊戲區開魔王戰確認框與 AI 分析視窗不跟著換頁（避免舊頁面狀態或晚到回應留在新頁面）
   if (document.querySelector('#modal-root [data-testid="game-raid-confirm"], #modal-root [data-ai-token]')) closeModal();
-  currentRoute = location.hash.slice(1) || '/dashboard';
+  currentRoute = location.pathname.startsWith('/m/') && !location.hash ? location.pathname : location.hash.slice(1) || '/dashboard';
   clearTimeout(poll);
   // 離開作業頁（QR code 連結）：停掉輪詢、中止在途請求，晚到的回覆不會畫回來
   if (!currentRoute.startsWith('/hw/')) leaveStudentSheet();
+  if (!currentRoute.startsWith('/m/') && currentRoute !== '/mastery/me') leaveMastery();
   // 練功坊：每次換頁就先作廢老師端在途的回覆；離開練功坊再停掉學生作答的倒數
   workshopRouteChanged();
   if (!currentRoute.startsWith('/workshop')) leaveWorkshop();
@@ -3351,6 +3391,12 @@ async function renderRoute() {
   if (viz === oldViz) viz = null;
   oldPreview?.destroy();
   if (previewViz === oldPreview) previewViz = null;
+  if (currentRoute.startsWith('/m/')) {
+    // 個人精熟雙層 QR 直達：免登入、停掉課堂即時連線
+    disconnectLive();
+    await renderStudentMastery(app, currentRoute);
+    return;
+  }
   if (currentRoute.startsWith('/hw/')) {
     // 學生掃作業卷 QR code：不用登入
     disconnectLive();
@@ -3366,7 +3412,12 @@ async function renderRoute() {
   }
   try {
     if (user.role === 'student') {
-      // 練功坊作答：關掉課堂的即時連線與輪詢（課堂推送不蓋過作答畫面）
+      // 練功坊或個人精熟館（已通過個人識別碼登入）：關掉課堂的即時連線與輪詢
+      if (currentRoute === '/mastery/me') {
+        disconnectLive();
+        await renderStudentMastery(app, currentRoute);
+        return;
+      }
       if (currentRoute.startsWith('/workshop/')) {
         disconnectLive();
         await renderStudentWorkshop(app, currentRoute);
@@ -3411,6 +3462,7 @@ async function renderRoute() {
       else if (currentRoute === '/learning') await renderLearning();
       else if (currentRoute === '/homework') await renderHomeworkList();
       else if (currentRoute === '/workshop' || currentRoute.startsWith('/workshop/')) await renderWorkshop(currentRoute);
+      else if (currentRoute === '/mastery' || currentRoute.startsWith('/mastery/')) await renderTeacherMastery(currentRoute);
       else if (currentRoute.startsWith('/homework/')) await renderHomeworkDetail(currentRoute.split('/')[2]);
       else if (currentRoute === '/settings') await renderSettings();
       else if (currentRoute === '/generate') renderGenerate();
@@ -3705,6 +3757,7 @@ async function action(el: HTMLElement) {
     id = el.dataset.id;
   if (/^(hw|learn)-/.test(act || '') && (await homeworkAction(el))) return;
   if (act?.startsWith('ws-') && (await workshopAction(el))) return;
+  if (act?.startsWith('ms-') && (await masteryAction(el))) return;
   if (act?.startsWith('xl-') && (await crossAction(act, el))) return;
   switch (act) {
     case 'game-raid': {
@@ -5132,6 +5185,7 @@ document.addEventListener('change', (e) => {
   el.form.querySelector<HTMLInputElement>('[name="model"]')!.value = p[1];
 });
 window.addEventListener('hashchange', () => void renderRoute());
+window.addEventListener('popstate', () => void renderRoute());
 window.addEventListener('online', () => {
   void refreshSession();
   void retryPending();

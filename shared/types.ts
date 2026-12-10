@@ -1336,3 +1336,198 @@ export interface WorkshopGrades {
   }[];
   average: number | null;
 }
+
+/* ═════════════ 個人化線上精熟評量 ═════════════ */
+export type MasteryStateLevel = 'unknown' | 'struggling' | 'familiar' | 'proficient' | 'mastered';
+export type MasteryQType = 'choice' | 'numeric';
+export type MasteryAnswerMode = 'choice' | 'number' | 'radical' | 'exact';
+export type MasteryRenderMode = 'latex' | 'bank_image';
+export type MasteryTier = 'basic' | 'mid' | 'adv' | 'challenge';
+
+export interface MasteryStudyLink {
+  label: string;
+  url: string;
+  kind: 'interactive' | 'video' | 'review';
+}
+
+export interface MasterySkillView {
+  id: string;
+  grade: number;
+  book: string;
+  chapter: string;
+  section: string;
+  name: string;
+  curriculumCodes: string[];
+  prereqIds: string[];
+  tipMd: string;
+  studyLinks: MasteryStudyLink[];
+  sortOrder: number;
+  state: MasteryStateLevel;
+  masteryScore: number;
+  streak: number;
+  attempts: number;
+  corrects: number;
+  consecWrong: number;
+  nextReviewAt: number | null;
+  lastMistakeNote: string;
+  dueForReview: boolean;
+  itemCount: number;
+}
+
+export interface MasteryPackView {
+  id: string;
+  title: string;
+  originType: 'auto_daily' | 'paper_followup' | 'teacher_assigned';
+  skillIds: string[];
+  itemIds: string[];
+  targetCount?: number;
+  completedItemIds: string[];
+  note: string;
+  status: 'open' | 'done';
+  createdAt: number;
+  completedAt: number | null;
+}
+
+export interface MasteryEvidenceItem {
+  id: string;
+  source: string;
+  sourceRef: string;
+  itemId: string | null;
+  skillId: string;
+  skillName?: string;
+  isCorrect: boolean;
+  scoreRatio: number;
+  studentAnswer: string;
+  hintUsed: boolean;
+  elapsedMs: number;
+  mistakeNote: string;
+  recordedAt: number;
+}
+
+export interface MasteryStudentOverview {
+  student: {
+    studentKey: string;
+    className: string;
+    grade: number;
+    seat: number;
+    level: string;
+    tokenVersion: number;
+  };
+  summary: {
+    unknown: number;
+    struggling: number;
+    familiar: number;
+    proficient: number;
+    mastered: number;
+    dueCount: number;
+  };
+  recommendedSkillId: string | null;
+  skills: MasterySkillView[];
+  packs: MasteryPackView[];
+  recentMistakes: MasteryEvidenceItem[];
+}
+
+export interface MasteryIntervention {
+  tipMd: string;
+  prereqs: { id: string; name: string; state: MasteryStateLevel }[];
+  studyLinks: MasteryStudyLink[];
+}
+
+/** 學生練習題目白名單：不含 answer、solution、trap、steps。 */
+export interface MasteryNextQuestion {
+  done: boolean;
+  packCompleted?: boolean;
+  mode: 'pack' | 'skill' | 'daily';
+  packId?: string;
+  packTitle?: string;
+  packProgress?: { done: number; total: number };
+  item?: {
+    deliveryId: string;
+    itemId: string;
+    skillId: string;
+    skillName: string;
+    section: string;
+    qtype: MasteryQType;
+    answerMode: MasteryAnswerMode;
+    renderMode: MasteryRenderMode;
+    tier: MasteryTier;
+    passRate: number | null;
+    stem: string;
+    options: string[];
+    figureSvg: string;
+    imageUrl?: string;
+    stepCount: number;
+    state: MasteryStateLevel;
+    streak: number;
+    masteryScore: number;
+    lastMistakeNote: string;
+    intervention?: MasteryIntervention;
+  };
+}
+
+export interface MasteryAnswerResponse {
+  isCorrect: boolean;
+  needsSimplify: boolean;
+  fastGuessHint: boolean;
+  feedback: string;
+  correctAnswer?: string;
+  solution?: string;
+  trap?: string;
+  prevState: MasteryStateLevel;
+  newState: MasteryStateLevel;
+  upgraded: boolean;
+  streak: number;
+  masteryScore: number;
+  nextReviewAt: number | null;
+  packCompleted?: boolean;
+  intervention?: MasteryIntervention;
+}
+
+export interface MasteryCardItem {
+  studentKey: string;
+  className: string;
+  grade: number;
+  seat: number;
+  level: string;
+  tokenVersion: number;
+  passToken: string;
+  path: string;
+}
+
+export interface MasteryStudentSummary {
+  studentKey: string;
+  className: string;
+  grade: number;
+  seat: number;
+  level: string;
+  tokenVersion: number;
+}
+
+export interface MasteryTeacherOverview {
+  classes: { className: string; grade: number; studentCount: number; unboundCount?: number }[];
+  selectedClass: string;
+  skills: {
+    id: string;
+    section: string;
+    name: string;
+    sortOrder: number;
+    strugglingCount: number;
+    masteredCount: number;
+  }[];
+  students: {
+    studentKey: string;
+    className: string;
+    seat: number;
+    level: string;
+    tokenVersion: number;
+    summary: Record<MasteryStateLevel, number>;
+    states: Record<string, { state: MasteryStateLevel; masteryScore: number; streak: number; consecWrong: number }>;
+  }[];
+}
+
+export interface MasteryStudentDetail {
+  student: MasteryStudentSummary;
+  skills: MasterySkillView[];
+  packs: MasteryPackView[];
+  evidence: MasteryEvidenceItem[];
+}
