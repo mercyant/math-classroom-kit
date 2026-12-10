@@ -71,6 +71,8 @@ export interface CrossPadOptions {
   guard?: () => boolean;
   /** 答錯凍結幾毫秒（預設 CROSS_WRONG_FREEZE_MS；只有 ?test=1 的畫面會改；0＝不凍結） */
   freezeMs?: number;
+  /** 判錯的那一刻（四格填滿但不對、公因數或提出負號選錯）：解一元二次方程式對戰用來記錯次 */
+  onWrong?: () => void;
 }
 export interface CrossPadState {
   item: CrossItem;
@@ -430,6 +432,7 @@ export function createCrossPad(opts: CrossPadOptions): CrossPad {
     penTimer = 0,
     penTick = 0;
   function penalize() {
+    opts.onWrong?.();
     if (freezeMs <= 0) return;
     cancelDrag();
     st.selected = null;

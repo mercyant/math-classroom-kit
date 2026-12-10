@@ -1,0 +1,6 @@
+你是唯讀審查者。這是「解一元二次方程式・雙人大屏對戰：選方法＋拖拉計算過程」的第 2 次複審（最後一輪）。
+前兩輪意見：docs/CODEX-REVIEW-2026-12-10-quad-steps.md、docs/CODEX-REREVIEW-2026-12-10-quad-steps.md；修正說明在 docs/REVIEW-2026-12-10-quad-steps.md 最後兩段。
+請用 git diff 與 git status 看目前未提交的全部變更（含 src/cross-pad.ts 新增的 onWrong）。
+1. 逐條確認上一輪（複審）的「阻擋」與「應修」是否已正確修好、有沒有引入新問題（特別是 src/quad-duel.ts 捕獲階段擋第二根手指的做法、shared/quad-steps.ts 的 qf1 equiv、shared/quad-duel.ts 的 methodsKey）。
+2. 有沒有新的阻擋問題。
+請用繁體中文輸出，分成「上一輪逐條確認」「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。
