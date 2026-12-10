@@ -176,6 +176,19 @@ export function crossItem(seed: number, level: CrossLevel): CrossItem {
   return { key: `L${level}:${poly.a},${poly.b},${poly.c}`, seed, level, poly, k, inner, p, q, r, s, leadLocked, cards };
 }
 
+/**
+ * 指定的本原三項式 inner＝(px＋q)(rx＋s)（p、r > 0）做成一題十字交乘（不需要先提公因式，k＝1）。
+ * 解一元二次方程式對戰（shared/quad-steps.ts）用：完全平方（q＝s）、平方差（b＝0）也可以。
+ */
+export function crossItemFor(seed: number, p: number, q: number, r: number, s: number): CrossItem {
+  const rnd = crossRng(seed);
+  const inner = { a: p * r, b: p * s + r * q, c: q * s };
+  const level: CrossLevel = inner.a === 1 ? 1 : 2;
+  const leadLocked = inner.a === 1;
+  const cards = makeCards(rnd, inner, p, q, r, s, leadLocked);
+  return { key: `Q:${inner.a},${inner.b},${inner.c}`, seed, level, poly: { ...inner }, k: 1, inner, p, q, r, s, leadLocked, cards };
+}
+
 /** 一場的題目：依序產生，同一場不重複。 */
 export function crossSequence(base: number, level: CrossLevel, count: number): CrossItem[] {
   const out: CrossItem[] = [];

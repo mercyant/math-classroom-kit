@@ -46,7 +46,8 @@ for (const focus of Q.QUAD_FOCUS_IDS)
             const [A, B, C] = it.poly;
             assert.ok(Math.abs(A * v * v + B * v + C) < 1e-6, `${it.eq}: x=${v}`);
           }
-          if (focus !== 'mix') assert.equal(it.kind, focus);
+          if (focus === 'factor') assert.equal(it.kind, 'factor');
+          if (focus === 'formula') assert.ok(it.kind === 'sqrt' || it.kind === 'formula');
         }
     }
   });
@@ -74,11 +75,11 @@ test('公平與不重複：兩邊同題型、方程式不同；整局不重複�
 });
 
 test('每個題型都出得來（混合也三種都會出現）', () => {
-  for (const kind of ['factor', 'sqrt', 'formula']) {
+  for (const [focus, kinds] of [['factor', ['factor']], ['formula', ['sqrt', 'formula']]]) {
     const shapes = new Set();
-    const deck = Q.quadDeck(7, kind);
-    for (let i = 0; i < 200; i++) shapes.add(deck.item('L', i).shape);
-    assert.deepEqual([...shapes].sort(), Q.QUAD_SHAPES[kind].map(([s]) => s).sort());
+    const deck = Q.quadDeck(7, focus);
+    for (let i = 0; i < 300; i++) shapes.add(deck.item('L', i).shape);
+    assert.deepEqual([...shapes].sort(), kinds.flatMap((k) => Q.QUAD_SHAPES[k].map(([s]) => s)).sort());
   }
   const kinds = new Set();
   const deck = Q.quadDeck(7, 'mix');
@@ -100,15 +101,17 @@ test('化簡與排版', () => {
 
 test('網址設定', () => {
   const s = (q) => Q.quadDuelSettings(new URLSearchParams(q));
-  assert.deepEqual(s(''), { focus: 'factor', time: 120, seed: null, freeze: null });
-  assert.deepEqual(s('focus=formula&time=60&seed=12'), { focus: 'formula', time: 60, seed: 12, freeze: null });
-  assert.equal(s('focus=nope&time=7').time, 120);
+  assert.deepEqual(s(''), { focus: 'factor', time: 300, seed: null, freeze: null });
+  assert.deepEqual(s('focus=formula&time=180&seed=12'), { focus: 'formula', time: 180, seed: 12, freeze: null });
+  assert.equal(s('focus=nope&time=7').time, 300);
+  assert.equal(s('time=60').time, 300);
+  assert.equal(s('time=420').time, 420);
   assert.equal(s('time=7&test=1').time, 7);
   assert.equal(s('freeze=0').freeze, null);
   assert.equal(s('freeze=0&test=1').freeze, Q.QUAD_ADVANCE_MS);
   assert.equal(s('freeze=1500&test=1').freeze, 1500);
-  // 最長 180 秒、最短換題間隔 700 ms → 每邊最多 ceil(180000/700) 題，必須在整局不重複驗證的 400 對以內
-  assert.ok(Math.ceil((180 * 1000) / Math.min(Q.QUAD_ADVANCE_MS, s('freeze=0&test=1').freeze)) <= 400);
+  // 最長 420 秒、每題至少 QUAD_ADVANCE_MS（1.2 秒）→ 每邊最多 ceil(420000/1200)＝350 題，必須在整局不重複驗證的 400 對以內
+  assert.ok(Math.ceil((Math.max(...Q.QUAD_DUEL_TIMES) * 1000) / Math.min(Q.QUAD_ADVANCE_MS, s('freeze=0&test=1').freeze)) <= 400);
 });
 
 test('Codex 回歸：同一題（約分後係數相同）整局不重出；同一對左右解不同（無解題型除外）；長局也成立', () => {
@@ -135,8 +138,8 @@ test('Codex 回歸：同一題（約分後係數相同）整局不重出；同�
   assert.equal(Q.polyKey([-2, 4, 0]), Q.polyKey([1, -2, 0]));
 });
 
-test('Codex 複審回歸：最長設定（180 秒）可能用到的題量內整局不重複；超長局只放寬整局不重複，左右仍不同題、不同解', () => {
-  // 180 秒、答對 0.7 秒換題，每邊最多約 260 題；這裡驗到 400 對。seed=18260/formula 曾在第 661 對重出題、第 781 對左右同解
+test('Codex 複審回歸：最長設定（420 秒）可能用到的題量內整局不重複；超長局只放寬整局不重複，左右仍不同題、不同解', () => {
+  // 420 秒、每題至少 1.2 秒，每邊最多 350 題；這裡驗到 400 對。seed=18260/formula 曾在第 661 對重出題、第 781 對左右同解
   for (const focus of Q.QUAD_FOCUS_IDS)
     for (const seed of [18260, 0, 1, 7, 2026, 99991, 123456789]) {
       const d = Q.quadDeck(seed, focus);
@@ -157,6 +160,6 @@ test('Codex 複審回歸：最長設定（180 秒）可能用到的題量內整�
     if (L.answer.t !== 'none') assert.notEqual(Q.answerKey(L.answer), Q.answerKey(R.answer), `第 ${i} 對左右同解`);
     for (const it of [L, R]) assert.equal(it.options.filter((o) => isSolution(o, it.poly)).length, 1);
   }
-  assert.equal(Q.quadDuelSettings(new URLSearchParams('time=600&test=1')).time, 120);
-  assert.equal(Q.quadDuelSettings(new URLSearchParams('time=180&test=1')).time, 180);
+  assert.equal(Q.quadDuelSettings(new URLSearchParams('time=600&test=1')).time, 300);
+  assert.equal(Q.quadDuelSettings(new URLSearchParams('time=420&test=1')).time, 420);
 });

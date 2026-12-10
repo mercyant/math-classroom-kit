@@ -1,0 +1,9 @@
+你是唯讀審查者。請審查本 repo 未提交的變更：「解一元二次方程式・雙人大屏對戰」改成「選方法 → 拖拉計算過程 → 拖答案卡」。
+檔案：shared/quad-steps.ts（新）、shared/quad-duel.ts、shared/cross.ts、src/quad-duel.ts、src/quad.css、src/main.ts、tests/quad-steps.test.mjs（新）、tests/quad-duel.test.mjs、tests/e2e/quad-duel.spec.ts（用 git diff 與 git status 看）。
+先讀 docs/REVIEW-2026-12-10-quad-steps.md 了解需求與設計。
+重點：
+1. 數學正確性：quadMethods 的 valid／best 規則；quad-steps 每個步驟的 answers／alt／equiv 會不會把數學上對的填法判錯、或把錯的判對；干擾磚會不會也是對的；整理行（prelude）、done 式子是否正確。
+2. src/quad-duel.ts 的指標事件與狀態：兩邊同時操作、同一邊多指、拖曳中換題／凍結／暫停、凍結與換題計時在暫停時是否正確停住與恢復、截止時間、十字交乘作答區嵌入與換題時的清理、鍵盤操作。
+3. 計分與勝負（題數再比 ★）、公平性（兩邊同題型同最佳做法、整局不重複）。
+4. 版面與無障礙、觸控。
+請用繁體中文輸出，並分成三段：「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號、理由與建議修法。沒有阻擋就明寫「無阻擋」。
