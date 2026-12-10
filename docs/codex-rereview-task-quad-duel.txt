@@ -1,0 +1,7 @@
+你是唯讀審查者。這是「解一元二次方程式・雙人大屏對戰」的複審。
+第 1 輪意見在 docs/CODEX-REVIEW-2026-12-09-quad-duel.md；處理方式（採用與不採用理由）寫在 docs/REVIEW-2026-12-09-quad-duel.md 的「Codex 審核處理（第 1 輪）」。
+請用 git diff（相對 main，含未追蹤檔 shared/quad-duel.ts、src/quad-duel.ts、src/quad.css、tests/quad-duel.test.mjs、tests/e2e/quad-duel.spec.ts）確認：
+1. 兩個阻擋（polyKey 去重與左右不同解、暫停截止同一時間戳）是否確實修好，且數學上仍「每題恰好一個正確選項」。
+2. 新增的 armAdvance、inert、焦點、右鍵過濾、卡片時長保留、路由比對有沒有引入新的競態或回歸。
+3. 對不採用的項目，理由是否可接受。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」三段，每條註明檔案與行號、理由與建議修法。沒有阻擋就明寫「無阻擋」。
