@@ -1,6 +1,12 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-10（Worker 版本 dc59787a；第 4 章對戰改成「選方法 → 拖拉計算過程 → 拖答案卡」，合併 feat/g8-4-quad-steps → main 9ccfab1）
+
+- 從主資料夾 main 9ccfab1 部署（含專注模式 cf23b6d、精熟評量 789660f）。部署前線上版本 94a10b74（回退：`npx wrangler rollback 94a10b74-a9ad-41e7-b15d-064ad97c5ed5 --env production`）。部署前：`npm run check` 279／279；e2e quad-duel＋stage-focus 20／20、games＋cross-duel＋mastery 21／21。冒煙檢查：首頁 200、`/m/` 200、`/api/config` 200、`/api/mastery` 401（未登入，正常）；前端 index-CNrVsXBa.js 含新版對戰（方法卡、答案框）、專注、精熟；登入頁無 console error。
+
+- 解一元二次方程式大屏對戰：每題先選方法（提公因式、乘法公式、十字交乘、配方法、公式解；平方形式另有開平方），再用拖拉做出計算過程（十字交乘嵌十字交乘作答區），最後把答案卡拖進答案框；選錯方法／填錯／拖錯答案會凍結；用最佳做法答對多 1 顆 ★，先比題數再比 ★；時間 3／5／7 分鐘。細節見 docs/REVIEW-2026-12-10-quad-steps.md。
+
 ## 已部署 — 2026-12-10（Worker 版本 94a10b74；老師端「專注」簡報模式，合併 feat/stage-focus-deploy → main cf23b6d）
 
 - 從主資料夾 main cf23b6d 部署（含先前已部署的八上第 4 章對戰 c89b6e8、精熟評量 789660f）。部署前線上版本 d60ec0a3（回退：`npx wrangler rollback d60ec0a3-9674-47ce-b40a-9ad0124b63a1 --env production`）。冒煙檢查：首頁 200、`/api/config` 200、`/m/` 200；前端 bundle index-D4s2gS9P.js 與本機建置相同，含 stage-focus、quad-duel、mastery；靜態檔 850（7 新、843 既有）。雷射筆修正（feat/stage-focus aefee8c）未部署。
