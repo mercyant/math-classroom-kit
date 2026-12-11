@@ -263,3 +263,49 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   assert.equal(team1, 50, 'team accuracy ignores the bonus question');
   assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 200, 'battle resumes');
 });
+
+test('突發事件（Codex 審核）：學生看不到別人的事件明細；事件中抽的題在事件結算後送出不算；換過的題不判分；只做事件題也有個人結算；還原保留 80% 門檻', async () => {
+  const { f, s, ctl, right } = await setup([1, 2, 3, 4]);
+  await ctl({ action: 'pvp-start', seconds: 480 });
+  const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  go(f, s);
+  for (const n of [1, 2, 3, 4]) await pvp(`seat${n}`, { op: 'role', role: 'archer' });
+  assert.equal((await ctl({ action: 'pvp-surge' })).status, 200);
+  f.data.sessions[s.id].session.pvp.startedAt -= 11_000;
+  const two = async (who) => {
+    for (let i = 0; i < 2; i++) {
+      const q = (await pvp(who, { op: 'draw', kind: 'attack' })).body.question;
+      assert.equal((await pvp(who, { op: 'answer', choice: right(q), q: q.id })).status, 200);
+    }
+  };
+  await two('seat1');
+  // 學生回應：自己的照給，別人的不標座號
+  const sv = (await f.call('/api/student/session', 'GET', null, 'seat2')).body.pvp.state.surge.cur;
+  assert(!sv.by['1'], 'no other seat numbers');
+  assert.equal(Object.keys(sv.by).length, 1);
+  assert.deepEqual(Object.values(sv.by)[0], { team: run.teams['1'] ?? Object.values(sv.by)[0].team, n: 2, ok: 2 });
+  // 1 號抽加分題；舊分頁送出別的題 id：不判分
+  const q3 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
+  assert.equal((await pvp('seat1', { op: 'answer', choice: 0, q: 'not-this-one' })).status, 409);
+  // 其他人做完 → 事件結算
+  for (const w of ['seat2', 'seat3', 'seat4']) await two(w);
+  const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.equal(tv.state.surge.cur, null);
+  const n0 = f.data.sessions[s.id].pvpPlay[run.id].actions.length;
+  // 1 號的加分題在事件結束後才送出：不算普攻，要重新選
+  const late = await pvp('seat1', { op: 'answer', choice: right(q3), q: q3.id });
+  assert.equal(late.status, 409);
+  assert.equal(f.data.sessions[s.id].pvpPlay[run.id].actions.length, n0, 'no attack recorded');
+  assert.equal((await f.call('/api/student/session', 'GET', null, 'seat1')).body.pvp.mine.question, undefined);
+  // 結束：只做事件題的人也有個人結算
+  await ctl({ action: 'pvp-end' });
+  const res = (await f.call('/api/student/session', 'GET', null, 'seat2')).body.pvp.results;
+  assert.equal(res.length, 1);
+  assert.equal(res[0].correct, 2);
+  // 備份還原：quorum 與兩隊人數保留，重播結果一樣
+  const json = (await f.call(`/api/sessions/${s.id}/export`)).body;
+  const restored = lib.restorePvp(json.pvpRuns, json.pvpPlay, 30);
+  assert.equal(restored.pvpRuns[0].config.surge.quorum, 80);
+  assert.deepEqual(restored.pvpPlay[run.id].actions.filter((a) => a.ws).length, json.pvpPlay[run.id].actions.filter((a) => a.ws).length);
+});

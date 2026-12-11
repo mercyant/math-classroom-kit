@@ -399,7 +399,7 @@ function crossPvpCardHtml(v: CrossLiveView, now: number, m: ReturnType<typeof mo
   // 做完 2 題：已計分，繼續做同一類的加分題賺星星（不影響隊伍）
   const done = cur ? pvpSurgeBonusHtml(pv.run.config, cur, team, H.seat()) : '';
   const moves = () => {
-    const html = movesHtml(pv, l, s, team, role, 'xl-move');
+    const html = movesHtml(pv, l, s, team, role, 'xl-move', !!cur && left === 0);
     return cool > 0 ? html.replace(/<button /g, '<button disabled ') : html;
   };
   const coolText = `<p class="xl-cool" data-xl="cool" data-testid="xl-cool" role="status" ${cool > 0 ? '' : 'hidden'}>答錯了，<b data-xl="cool-n" data-testid="xl-cool-n">${Math.max(1, cool)}</b> 秒後再出招</p>`;

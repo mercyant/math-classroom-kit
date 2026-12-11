@@ -201,7 +201,8 @@ for (const g of (process.env.PVP_GAMES || '1,2').split(',')) {
           }
         }
         const sg = pv.state.surge?.cur;
-        if (sg && (sg.by?.[String(b.seat)]?.n || 0) >= 2) {
+        // 做完 2 題：一半的機器人繼續做加分題，另一半等結算
+        if (sg && (sg.by?.[String(b.seat)]?.n || 0) >= 2 && b.seat % 2 === 0) {
           await sleep(1500);
           continue;
         }

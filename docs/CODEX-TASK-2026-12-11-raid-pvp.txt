@@ -1,0 +1,18 @@
+你是資深程式審核者。請用繁體中文審核這個 git 工作樹（分支 feat/raid-pvp）相對於 main f4c9c984 的變更：
+git diff f4c9c984..HEAD（可用 git log / git show / 讀檔），先讀 docs/REVIEW-2026-12-11-raid-pvp.md（範圍與想特別看的點）。
+這是唯讀審核：不要修改任何檔案、不要執行會寫入的指令、不要裝套件、不要啟動伺服器。
+
+重點：
+1. 正確性：shared/raid-pvp.ts 的決定性重播（突發事件暫停、80% 門檻 quorum、40 秒上限、加分題 bonus 不影響隊伍）、同一毫秒順序、浮點。
+2. 伺服器 worker/app.ts、worker/raid-pvp.ts、worker/cross.ts：權限（學生只能操作自己、只能看到自己的 stats、看不到答案）、
+   事件中擋題與作廢、鎖定時間、競態（revision、store.write）、舊資料相容（沒有 quorum、沒有 pvp 的十字交乘場次）。
+3. 前端 src/raid-pvp-ui.ts、src/raid-pvp-act.ts、src/cross-live.ts、src/main.ts：XSS（署名、題目文字）、重畫 key 漏掉狀態導致畫面不更新、
+   回應晚到套錯場次。
+4. 測試是否真的驗到宣稱的行為。
+
+輸出格式：
+## 合併前必修（阻擋）
+（每條：檔案:行號、問題、會發生的具體情境、建議修法）
+## 可記為已知限制
+## 建議
+沒有阻擋就明寫「無阻擋項目」。

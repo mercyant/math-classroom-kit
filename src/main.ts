@@ -49,7 +49,7 @@ import { md, plain, answerHtml, tex } from './math';
 import { initRaidUi, liveState, raidMapHtml, raidBoardHtml, raidCardHtml, raidCardKey, raidLocal, raidMiniHtml, raidPanelHtml, raidPhase, raidBusy, patchHtml, updateRaidBoard, wireArt } from './raid-ui';
 import { initRaidAct, raidAct, raidRevisionOf } from './raid-act';
 import { initPvpUi, pvpBoardHtml, pvpCardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelHtml, pvpPanelKey, pvpPhase, updatePvpBoard } from './raid-pvp-ui';
-import { initPvpAct, pvpAct } from './raid-pvp-act';
+import { initPvpAct, pvpAct, pvpRevisionOf } from './raid-pvp-act';
 import { RAID_SKIP_COOLDOWN_MS } from '../shared/raid';
 import { duelBlanks, duelBoardHtml, duelCardHtml, duelCardKey, duelLocal, duelPanelHtml, duelPhase, duelPutTile, initDuelUi, updateDuelBoard } from './duel-ui';
 import { DUEL_TEAM_NAME, type DuelTok } from '../shared/duel';
@@ -3366,6 +3366,9 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       const quizChanged = JSON.stringify(n.quiz ?? null) !== JSON.stringify(view.quiz ?? null);
       // 魔王戰：學生端的題目、鎖住時間以本機為準（作答回應比推送新）
       if (n.raid && view.raid && n.raid.run.id === view.raid.run.id && user.role === 'student' && n.session.revision <= raidRevisionOf(n.raid.run.id)) n.raid.mine = view.raid.mine;
+      // 紅藍魔王對決：比操作回應舊的推送（revision 較小），學生端的題目、鎖住時間以本機為準；
+      // 同一個 revision 以伺服器為準（突發事件結算這類照時間變的狀態不會加 revision）
+      if (n.pvp && view.pvp && n.pvp.run.id === view.pvp.run.id && user.role === 'student' && n.session.revision < pvpRevisionOf(n.pvp.run.id)) n.pvp.mine = view.pvp.mine;
       // 步驟格鬥：學生端的題目以本機為準（作答回應比推送新）
       if (n.duel && view.duel && n.duel.run.id === view.duel.run.id && user.role === 'student' && n.session.revision <= duelRevision) n.duel.mine = view.duel.mine;
       // 十字交乘對戰：比作答回應舊的推送，學生端的題目、分數以本機為準

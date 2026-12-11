@@ -34,7 +34,8 @@ export interface CrossSeat {
    * 目前這一題：題目種子、等級、發題時間、發出去的卡片（伺服器洗過、重新編號）、L3 公因數選項。
    * v = 2：這一版之後發的題（首項為負時可以先提正的公因數＋送出「提出負號」的選擇 sign）；5ca99fc 存的題沒有 v，照舊判定。
    */
-  cur?: { id: string; seed: number; level: CrossLevel; issuedAt: number; cards: CrossCard[]; kOptions?: number[]; v?: 2 };
+  /** sg：紅藍對決在第幾次突發事件中拿的題（事件結算後就不算）。 */
+  cur?: { id: string; seed: number; level: CrossLevel; issuedAt: number; cards: CrossCard[]; kOptions?: number[]; v?: 2; sg?: number };
   /** 送出過的題目（最近 30 題；出題時避開自己做過的）。完整紀錄在 CrossPlay.log。 */
   past: { id: string; key: string; level: CrossLevel; seed: number; ok: boolean; points: number; ms: number; at: number }[];
 }
@@ -298,7 +299,8 @@ export function crossPvpDue(run: CrossRun, store: CrossStore, now: number): numb
   if (!run.pvp || run.endedAt || run.pausedAt) return null;
   const s = crossPvpState(run, store, now);
   if (s.result) return now;
-  const target = s.surge?.cur ? s.surge.cur.end : pvpLimit(run.pvp.config, s);
+  // 大招落下也可能打倒城堡：沒人再作答時也要準時結算
+  const target = s.surge?.cur ? s.surge.cur.end : Math.min(pvpLimit(run.pvp.config, s), s.side.red.ultAt ?? Infinity, s.side.blue.ultAt ?? Infinity);
   return now + Math.max(0, target - crossPvpElapsed(run, now));
 }
 /**
@@ -517,7 +519,9 @@ export function crossView(stored: CrossRun, store: CrossStore, user: User, now: 
   const seat = store.crossPlay?.[run.id]?.seats[me];
   const rank = rows.findIndex((r) => String(r.seat) === me);
   const over = !!run.endedAt;
-  const item = seat && !over ? itemView(seat) : undefined;
+  // 紅藍對決：上一次突發事件中拿的題（事件已經結算）不再給，學生直接回到選招畫面
+  const staleSurge = seat?.cur?.sg !== undefined && seat.cur.sg !== pvp?.state.surge?.cur?.i;
+  const item = seat && !over && !staleSurge ? itemView(seat) : undefined;
   return {
     ...base,
     mine: {

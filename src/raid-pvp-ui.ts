@@ -260,7 +260,7 @@ function surgeHtml(l: PvpLive, s: PvpState): string {
     const cur = g.cur;
     const p = pvpSurgeProgress(l.config, cur);
     const team = (tm: PvpTeam) => `<div class="t-${tm}" data-testid="pvp-surge-team-${tm}"><b>${p[tm].acc}%</b><small>答對 ${p[tm].ok}／${p[tm].total}・完成 ${p[tm].done}／${p[tm].w} 人（滿 ${p[tm].need} 人結算）</small></div>`;
-    return `<div class="pvp-surge on" data-testid="pvp-surge"><h3>🌀 突發事件 ${cur.i}／${cfg.pct.length}：${surgeName(l, cur.kind)}</h3><p>戰鬥暫停！全員只做<b>${levelOf(l, cur.kind)}題</b>，每人算 ${cfg.per} 題・最多 <b data-testid="pvp-surge-left">${Math.max(0, Math.ceil((cur.end - t) / 1000))}</b> 秒</p><div class="pvp-surge-acc">${team('red')}${team('blue')}</div><small>兩隊都補血（答對率 × ${cfg.heal}%）；答對率高的一隊${PVP_SURGE_BONUS[cur.kind]}</small></div>`;
+    return `<div class="pvp-surge on" data-testid="pvp-surge"><h3>🌀 突發事件 ${cur.i}／${cfg.pct.length}：${surgeName(l, cur.kind)}</h3><p>戰鬥暫停！全員只做<b>${levelOf(l, cur.kind)}題</b>，每人算 ${cfg.per} 題・最多 <b data-testid="pvp-surge-left">${Math.max(0, Math.ceil((cur.end - t) / 1000))}</b> 秒</p><div class="pvp-surge-acc">${team('red')}${team('blue')}</div><small>兩隊都補血（答對率 × ${cfg.heal}%）；答對率高的一隊再加碼：${PVP_SURGE_BONUS[cur.kind]}</small></div>`;
   }
   const last = g.done.at(-1);
   if (last && t - last.end < 8000) {
@@ -446,7 +446,7 @@ export function pvpCardKey(v: PvpView, seat: number, now: number) {
   // 做完 2 題（加分題畫面）：兩隊的完成人數與答對率一變就重畫
   const prog = cur && !m?.question && myLeft(v, s, seat) === 0 ? JSON.stringify([pvpSurgeProgress(v.run.config, cur), cur.by[String(seat)]?.bonus || 0]) : '';
   const surge = cur ? `${cur.i}:${myLeft(v, s, seat)}${prog}` : '';
-  return [v.run.id, phase, m?.role || '', m?.question?.id || '', lock, pvpLocal.flash, v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
+  return [v.run.id, phase, team || '', m?.role || '', m?.question?.id || '', lock, pvpLocal.flash, v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
 }
 export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   const l = pvpLiveOf(v);
@@ -478,7 +478,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
       })
       .join('')}</div>`;
   } else if (cur && myLeft(v, s, seat) === 0) {
-    body = `${pvpLocal.flash}${pvpSurgeBonusHtml(v.run.config, cur, team, seat)}<h3 class="pvp-h">加分題</h3>${movesHtml(v, l, s, team, m.role)}`;
+    body = `${pvpLocal.flash}${pvpSurgeBonusHtml(v.run.config, cur, team, seat)}<h3 class="pvp-h">加分題</h3>${movesHtml(v, l, s, team, m.role, 'pvp-draw', true)}`;
   } else {
     body = `${pvpLocal.flash}${cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做${levelOf(l, cur.kind)}題，你還有 <b>${myLeft(v, s, seat)}</b> 題</div>` : ''}<h3 class="pvp-h">選下一招</h3>${movesHtml(v, l, s, team, m.role)}${cur ? '' : rolePicker(v, team, true)}`;
   }
@@ -486,7 +486,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   return `<section class="pvp-card t-${team} ${cur ? 'surge' : ''}" data-testid="pvp-card">${head}${mini}<div class="pvp-body">${body}</div>${captain}</section>`;
 }
 /** 選招：效果（疲乏、聽令）、號令發光、警示閃爍；突發事件中只有那一類能按。 */
-export function movesHtml(v: Pick<PvpView, 'run'>, l: Pick<PvpLive, 'level'>, s: PvpState, team: PvpTeam, role: PvpRole | undefined, action = 'pvp-draw') {
+export function movesHtml(v: Pick<PvpView, 'run'>, l: Pick<PvpLive, 'level'>, s: PvpState, team: PvpTeam, role: PvpRole | undefined, action = 'pvp-draw', bonus = false) {
   const c = v.run.config,
     side = s.side[team];
   const order = pvpOrderLive(c, side, s.t);
@@ -497,7 +497,7 @@ export function movesHtml(v: Pick<PvpView, 'run'>, l: Pick<PvpLive, 'level'>, s:
     const off = !!cur && cur.kind !== k;
     const passive = role && PVP_ROLE_KIND[role] === k ? '<i class="pvp-eff passive">★ 被動</i>' : '';
     const tag = Math.round(e * 100) !== 100 ? `<i class="pvp-eff ${e < 1 ? 'weak' : 'up'}">效果 ${Math.round(e * 100)}%</i>` : '';
-    return `<button type="button" class="pvp-move k-${k} ${order === k && !cur ? 'ordered' : ''} ${flash.has(k) && !off ? 'flash' : ''}" data-action="${action}" data-kind="${k}" data-testid="pvp-move-${k}" ${off || pvpBusyAny(v.run.id) ? 'disabled' : ''}><b>${PVP_KIND_NAME[k]}${passive}${tag}${order === k && !cur ? '<i class="pvp-eff order">📣 隊長號令</i>' : ''}</b><small>${levelOf(l, k)}題・${KIND_TIP[k]}</small></button>`;
+    return `<button type="button" class="pvp-move k-${k} ${order === k && !cur ? 'ordered' : ''} ${flash.has(k) && !off ? 'flash' : ''}" data-action="${action}" data-kind="${k}" data-testid="pvp-move-${k}" ${off || pvpBusyAny(v.run.id) ? 'disabled' : ''}><b>${PVP_KIND_NAME[k]}${passive}${tag}${order === k && !cur ? '<i class="pvp-eff order">📣 隊長號令</i>' : ''}</b><small>${levelOf(l, k)}題・${bonus && !off ? '加分題：答對只賺你的 ✨，不打城堡' : KIND_TIP[k]}</small></button>`;
   }).join('')}</div>`;
 }
 function pvpBusyAny(run: string) {

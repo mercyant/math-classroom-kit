@@ -2930,10 +2930,11 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           }
           assert(crossNextThrottle(`${session.id}:${seatNo}`, t), '太快了，等一下再試', 429);
           const want = CROSS_PVP_LEVEL[kind];
-          // 同一招又按一次：原題奉還；換一招：換那一級的新題目
-          if (prev?.cur && prev.cur.level === want) return save({ item: itemView(prev), revision: session.revision, team });
+          // 同一招又按一次：原題奉還；換一招、或跨過突發事件（事件中拿的、事件前拿的）：換那一級的新題目
+          if (prev?.cur && prev.cur.level === want && prev.cur.sg === sg?.i) return save({ item: itemView(prev), revision: session.revision, team });
           assert(!prev?.cool || t >= prev.cool, '答錯了，等一下才能再出招', 429);
           const st = issueItem(run, s, seatNo, t, want);
+          if (sg && st.cur) st.cur.sg = sg.i;
           st.at = t;
           session.revision++;
           return save({ item: itemView(st), revision: session.revision, team });
@@ -2962,20 +2963,24 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         // 限速：同一位同學兩次送出（或拿題後馬上送出）至少隔 0.3 秒
         assert(t - prev.at >= CROSS_MIN_GAP, '太快了，等一下再試', 429);
         prev.at = t;
-        if (pvp && sg) {
-          // 事件開始前拿的別級題目：不算、換成這一級
-          if (prev.cur && prev.cur.level !== CROSS_PVP_LEVEL[sg.kind]) {
+        if (pvp && prev.cur) {
+          // 先確認送出的是目前這一題（舊分頁、晚到的送出不能作廢新題）
+          assert(typeof body.itemId === 'string' && body.itemId === prev.cur.id, '這一題已經送出了，請拿下一題', 409);
+          // 事件開始前拿的別級題目、或上一次事件中拿的題目（事件已經結算）：不算，要重新選
+          const stale = (sg && prev.cur.level !== CROSS_PVP_LEVEL[sg.kind]) || (prev.cur.sg !== undefined && prev.cur.sg !== sg?.i);
+          if (stale) {
             delete prev.cur;
             session.revision++;
             await store.write(state);
-            assert(false, `突發事件開始了！這一題不算，請改做 ${CROSS_PVP_NAME[sg.kind]} 題`, 409);
+            return json({ error: sg ? `突發事件開始了！這一題不算，請改做 ${CROSS_PVP_NAME[sg.kind]} 題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409);
           }
         }
         const level = prev.cur?.level;
         const result = submitCross(run, s, seatNo, body, t);
         if (pvp && pseat && team && level) {
           const kind = CROSS_LEVEL_KIND[level];
-          pvp.play.actions.push({ t: pvp.elapsed, seat: seatNo, team, kind, ok: result.ok, w: pvpSize(pvp.b)[team], q: result.itemId, ...(pseat.role ? { role: pseat.role } : {}) });
+          const ws = pvpSize(pvp.b);
+          pvp.play.actions.push({ t: pvp.elapsed, seat: seatNo, team, kind, ok: result.ok, w: ws[team], q: result.itemId, ...(pseat.role ? { role: pseat.role } : {}), ...(sg ? { ws } : {}) });
           // 答錯鎖 5 秒（L3 3 秒）；突發事件中 2 秒（取代十字交乘原本的冷卻）
           if (!result.ok) prev.cool = t + (sg && run.pvp!.config.surge ? run.pvp!.config.surge.lock : kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
           result.mine = crossMine(prev, run);
@@ -2984,6 +2989,9 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         if (run.endedAt) {
           endCross(s);
           await ctx.scheduleCross?.(session.id, null);
+        } else if (pvp) {
+          // 紅藍對決：這一題可能讓大招開始預告（落下時可能打倒城堡），重排結算時間
+          await ctx.scheduleCross?.(session.id, crossDue(s));
         }
         session.revision++;
         // serverNow：學生端在收到判定的同一刻校正時間差，冷卻倒數（mine.cool）不會因為回應延遲多算 1 秒
@@ -3077,7 +3085,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           if (sg) {
             assert(body.kind === sg.kind, `突發事件中只能做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
           }
-          const question = pvpDraw(bank, seat, body.kind, t);
+          const question = pvpDraw(bank, seat, body.kind, t, sg?.i);
           session.revision++;
           return save({ question, revision: session.revision });
         }
@@ -3094,14 +3102,15 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           return save({ sign, revision: session.revision });
         }
         assert(body.op === 'answer', '未知的操作');
-        if (sg) {
-          // 事件開始前抽的別類題目：不算、換成這一類
-          if (seat.cur && seat.cur.kind !== sg.kind) {
-            delete seat.cur;
-            session.revision++;
-            await store.write(state);
-            assert(false, `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
-          }
+        // 送出的是畫面上的那一題嗎（另一個分頁換過題、舊的送出晚到）：不是就不判分、不動題目
+        if (body.q !== undefined) assert(seat.cur && seat.cur.id === body.q, '這一題已經換了，請看新的題目', 409);
+        // 事件開始前抽的別類題目、或上一次事件中抽的題目（事件已經結算）：不算，要重新選
+        const stale = seat.cur && ((sg && seat.cur.kind !== sg.kind) || (seat.cur.sg !== undefined && seat.cur.sg !== sg?.i));
+        if (stale) {
+          delete seat.cur;
+          session.revision++;
+          await store.write(state);
+          return json({ error: sg ? `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409);
         }
         const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg);
         syncPvpRun(s);

@@ -160,12 +160,16 @@ export function pvpSetSign(b: PvpBattle, actions: PvpAction[], seat: number, raw
 }
 
 /** 抽題（只有三類：記憶＝普攻、理解＝護盾、應用＝大招）。同一類又按一次：給同一題。 */
-export function pvpDraw(bank: RaidBank, seat: PvpSeat, kind: unknown, now: number) {
+export function pvpDraw(bank: RaidBank, seat: PvpSeat, kind: unknown, now: number, sg?: number) {
   assert(PVP_KINDS.includes(kind as PvpKind), '題目類型不正確');
   assert(!seat.lockUntil || seat.lockUntil <= now, '答錯了，等一下才能再作答', 409);
   // RaidSeat 和 PvpSeat 的抽題欄位（used、cur）相同：直接用合作魔王戰的抽題
   const rs = seat as unknown as Parameters<typeof newQuestion>[1];
-  if (seat.cur?.kind !== kind) newQuestion(bank, rs, kind as PvpKind, now);
+  // 同一類又按一次：原題奉還；換一類、或跨過突發事件（事件中抽的、事件前抽的）：換新題
+  if (seat.cur?.kind !== kind || seat.cur?.sg !== sg) {
+    newQuestion(bank, rs, kind as PvpKind, now);
+    if (sg !== undefined && seat.cur) seat.cur.sg = sg;
+  }
   return pvpQuestion(bank, seat)!;
 }
 export function pvpQuestion(bank: RaidBank, seat: PvpSeat) {
@@ -187,7 +191,9 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
   const ok = original === item.answer;
   const team = pvpJoin(run, seatNo);
   const t = Math.max(0, pvpElapsed(run, now));
-  play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: pvpSize(run)[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}) });
+  const ws = pvpSize(run);
+  // 突發事件中另外記兩隊人數（80% 門檻用：有人中途加入時，另一隊的作答也會更新人數）
+  play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: ws[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}), ...(surge ? { ws } : {}) });
   delete seat.cur;
   // 答錯鎖 5 秒（應用題 3 秒）；突發事件中只鎖 2 秒
   if (!ok) seat.lockUntil = now + (surge && run.config.surge ? run.config.surge.lock : cur.kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
@@ -203,8 +209,9 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
 /** 結算：每個人的分數與統計（依分數排）。 */
 export function pvpResults(state: PvpState): PvpResult[] {
   return Object.entries(state.stats)
-    .map(([seat, stats]) => ({ seat: Number(seat), team: stats.team, score: stats.score, stats, correct: stats.ok.attack + stats.ok.shield + stats.ok.ultimate }))
-    .filter((r) => r.stats.n.attack + r.stats.n.shield + r.stats.n.ultimate > 0)
+    .map(([seat, stats]) => ({ seat: Number(seat), team: stats.team, score: stats.score, stats, correct: stats.ok.attack + stats.ok.shield + stats.ok.ultimate + (stats.sok || 0) }))
+    // 只參加突發事件（含加分題）的人也算有作答
+    .filter((r) => r.stats.n.attack + r.stats.n.shield + r.stats.n.ultimate + (r.stats.sn || 0) + (r.stats.bonus || 0) > 0)
     .sort((a, b) => b.score - a.score || a.seat - b.seat);
 }
 export function pvpBoards(state: PvpState): Record<PvpBoard, ReturnType<typeof pvpRanks>> {
@@ -220,7 +227,21 @@ export function pvpLive(b: PvpBattle, actions: PvpAction[], state: PvpState, ela
   if (user.role === 'teacher') return { ...base, state };
   const me = String(user.seat);
   const { stats, ...rest } = state;
-  return { ...base, state: { ...rest, log: rest.log.slice(-12), stats: stats[me] ? { [me]: stats[me] } : {} } };
+  return { ...base, state: { ...rest, log: rest.log.slice(-12), stats: stats[me] ? { [me]: stats[me] } : {}, ...(rest.surge ? { surge: pvpSurgeForStudent(rest.surge, me) } : {}) } };
+}
+/**
+ * 學生拿到的突發事件：自己的明細照給；別人只給「隊伍、題數、答對數」而且不標座號、依數值排序（兩隊完成人數、答對率照樣算得出來，
+ * 看不出誰答對幾題）；別人的加分題不給。
+ */
+function pvpSurgeForStudent(g: NonNullable<PvpState['surge']>, me: string): NonNullable<PvpState['surge']> {
+  if (!g.cur) return g;
+  const others = Object.entries(g.cur.by)
+    .filter(([seat]) => seat !== me)
+    .map(([, x]) => ({ team: x.team, n: x.n, ok: x.ok }))
+    .sort((a, b) => a.team.localeCompare(b.team) || a.n - b.n || a.ok - b.ok);
+  const by: typeof g.cur.by = Object.fromEntries(others.map((x, i) => [`~${i}`, x]));
+  if (g.cur.by[me]) by[me] = g.cur.by[me];
+  return { ...g, cur: { ...g.cur, by } };
 }
 export function pvpView(bank: RaidBank | undefined, run: PvpRun, store: PvpStore, user: User, now: number): PvpView {
   const state = pvpState(run, store, now);
@@ -238,7 +259,9 @@ export function pvpView(bank: RaidBank | undefined, run: PvpRun, store: PvpStore
     view.mine = { team, captain: live.captain[team] === user.seat };
     if (seat?.role) view.mine.role = seat.role;
     if (seat?.roleAt) view.mine.roleAt = seat.roleAt;
-    if (seat?.cur && !over && bank) {
+    // 上一次突發事件中抽的題（事件已經結算）不再給：學生直接回到選招畫面
+    const staleSurge = seat?.cur?.sg !== undefined && seat.cur.sg !== state.surge?.cur?.i;
+    if (seat?.cur && !over && bank && !staleSurge) {
       const q = pvpQuestion(bank, seat);
       if (q) view.mine.question = q;
     }
@@ -299,7 +322,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
             const g = record(c.surge);
             assert(Array.isArray(g.pct) && g.pct.length >= 1 && g.pct.length <= 5, '紅藍魔王對決設定不正確');
             return {
-              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])) },
+              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}) },
               seed: integer(c.seed ?? 1, 0, 2147483647),
             };
           })()
@@ -352,6 +375,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
         ...(a.op === 'order' || a.op === 'surge' ? { op: a.op } : { ok: a.ok === true }),
         ...(typeof a.q === 'string' && /^[\w-]{1,80}$/.test(a.q) ? { q: a.q } : {}),
         ...(PVP_ROLES.includes(a.role as PvpRole) ? { role: a.role as PvpRole } : {}),
+        ...(a.ws !== undefined ? { ws: (() => { const w = record(a.ws); return { red: integer(w.red, 0, 200), blue: integer(w.blue, 0, 200) }; })() } : {}),
       };
     });
     const seatsOut: Record<string, PvpSeat> = {};

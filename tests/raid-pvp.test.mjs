@@ -490,3 +490,49 @@ test('突發事件（2026-12-11）：做完 2 題後的加分題只加個人星�
   const row = P.pvpRanks(b, 'archer').find((r) => r.seat === 1);
   assert.equal(row?.bonus, 2);
 });
+
+test('突發事件（Codex 審核）：中途加入的人數由送出時的兩隊人數（ws）更新，80% 門檻跟著變', () => {
+  const c = S(3);
+  const at = P.pvpSurgePlan(c, 0);
+  const ws5 = { red: 5, blue: 5 };
+  const acts = [ans(1000, 1, 'red', 'shield', true, 5), ans(1000, 21, 'blue', 'shield', true, 5)];
+  // 紅隊 4/5 做完
+  for (let i = 0; i < 4; i++) acts.push(ans(at + 100 + i, i + 1, 'red', 'attack', true, 5, { ws: ws5 }), ans(at + 200 + i, i + 1, 'red', 'attack', true, 5, { ws: ws5 }));
+  // 紅隊來了第 6 人：藍隊的人作答時帶的 ws 已經是 6 對 5
+  const ws6 = { red: 6, blue: 5 };
+  for (let i = 0; i < 4; i++) acts.push(ans(at + 300 + i, i + 21, 'blue', 'attack', true, 5, { ws: ws6 }), ans(at + 400 + i, i + 21, 'blue', 'attack', true, 5, { ws: ws6 }));
+  const s = P.pvpReplay(c, acts, at + 1000);
+  assert.ok(s.surge.cur, '紅隊變 6 人：要 5 人做完才結算');
+  assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).need, { red: 5, blue: 4 });
+});
+
+test('突發事件（Codex 審核）：事件中被換隊，已經答的題算在原隊、不轉移', () => {
+  const c = S(3);
+  const at = P.pvpSurgePlan(c, 0);
+  const acts = [ans(1000, 1, 'red', 'shield', true, 3), ans(1000, 21, 'blue', 'shield', true, 3), ans(at + 100, 1, 'red', 'attack', true, 3), ans(at + 200, 1, 'blue', 'attack', true, 3)];
+  const s = P.pvpReplay(c, acts, at + 1000);
+  assert.equal(s.surge.cur.by['1'].team, 'red');
+  assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).done, { red: 1, blue: 0 });
+});
+
+test('血量、計量固定精度：數學上恰好歸零就判勝（不會剩 1e-12）', () => {
+  const c = C({ hp: 1000 });
+  // 直接驗 hurt 的精度：50×17.3＋6×22.5＝1000
+  let x = 1000;
+  for (let i = 0; i < 50; i++) x -= 17.3;
+  for (let i = 0; i < 6; i++) x -= 22.5;
+  assert.ok(x > 0, '浮點直接減會剩一點點（這就是要修的狀況）');
+  const fix = (v) => Math.round(v * 1000) / 1000;
+  let y = 1000;
+  for (let i = 0; i < 50; i++) y = fix(y - 17.3);
+  for (let i = 0; i < 6; i++) y = fix(y - 22.5);
+  assert.equal(y, 0);
+  // 引擎：大量普攻後血量、計量都是千分位以內
+  const acts = [];
+  for (let i = 0; i < 200; i++) acts.push(ans(1000 + i * 700, (i % 5) + 1, 'red', i % 3 ? 'attack' : 'ultimate', true, 7));
+  const s = P.pvpReplay(c, acts, 200_000);
+  for (const t of ['red', 'blue']) {
+    assert.equal(s.side[t].hp, fix(s.side[t].hp));
+    assert.equal(s.side[t].ult, fix(s.side[t].ult));
+  }
+});
