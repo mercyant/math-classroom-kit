@@ -5,6 +5,7 @@ import type {
   CanvasAnswer,
   Classroom,
   CrossRun,
+  QuadLiveRun,
   Credential,
   Danmaku,
   Grade,
@@ -38,6 +39,8 @@ import { answerDuel, duelBank, duelCsvRows, duelJoin, duelOver, duelState, duelT
 import { DUEL_COUNTDOWN_MS } from '../shared/duel';
 import { CROSS_LEVEL_KIND, CROSS_MARGIN, CROSS_MIN_GAP, CROSS_PVP_LEVEL, CROSS_PVP_NAME, crossBattle, crossCheckOver, crossCsvRows, crossOver, crossExport, crossJoin, crossMine, crossNextThrottle, crossPause, crossPlayOf, crossPrune, crossPvpDue, crossPvpElapsed, crossPvpPlay, crossPvpState, crossReveal, crossView, crossWinner, issueItem, itemView, submitCross, type CrossStore } from './cross';
 export { crossThrottleReset } from './cross';
+import { QUAD_LIVE_TIMES, issueQuad, quadEnd, quadExport, quadJoin, quadMine, quadOver, quadPause, quadPlayOf, quadPrune, quadSeat, quadSettle, quadView, submitQuad, type QuadStore } from './quad-live';
+import { normTypes } from '../shared/quad-duel';
 import { CROSS_LEVEL_FOCUS, crossFocusLevel, crossNextFocus, isCrossFocus, type CrossFocusId } from '../shared/game-focus';
 import { DUEL_ROSTER, type DuelStudentBase } from '../shared/duel-roster';
 import { DUEL_CLASSES, mergeDuelRoster, normalizeDuelClass, type DuelClass } from '../shared/duel-match';
@@ -139,7 +142,7 @@ interface StoredClass {
   /** 每一課各題位全班累計答錯幾次（課程 ID → 紀錄），間隔複習挑上一課錯最多的題型。 */
   quizMisses?: Record<string, { at: number; counts: number[] }>;
 }
-export interface StoredSession extends QuizStore, RaidStore, DuelStore, CrossStore, PvpStore {
+export interface StoredSession extends QuizStore, RaidStore, DuelStore, CrossStore, PvpStore, QuadStore {
   session: Session;
   ownerId: string;
   lesson: Lesson;
@@ -543,6 +546,9 @@ function interruptions(s: StoredSession, how: { end: boolean; move: boolean; sta
   // 暫停／恢復、個人／紅藍拔河（分隊與勝負規則不同）都算不同的狀態
   const crossName = x.cross?.team ? '十字交乘紅藍拔河' : '十字交乘對戰';
   if (x.cross) add(crossLive || how.start || how.end, crossLive ? (x.cross.pausedAt ? `${crossName}（暫停中）` : crossName) : x.cross.team ? '十字交乘紅藍拔河結果' : '十字交乘結果', [x.cross.id, crossLive, x.cross.pausedAt, x.cross.deadline, x.cross.team]);
+  const quadLive = !!x.quad && !quadOver(x.quad, now);
+  const quadName = x.quad?.team ? '解方程式紅藍對戰' : '解方程式連線對戰';
+  if (x.quad) add(quadLive || how.start || how.end, quadLive ? (x.quad.pausedAt ? `${quadName}（暫停中）` : quadName) : `${quadName}結果`, [x.quad.id, quadLive, x.quad.pausedAt, x.quad.deadline, x.quad.team]);
   if (x.raid) add(raidLive || how.start || how.end, raidLive ? '魔王戰' : '上一場魔王戰的結算', [x.raid.id, raidLive]);
   const pvpLive = !!x.pvp && !x.pvp.endedAt && !pvpOver(x.pvp, pvpState(x.pvp, s, now));
   if (x.pvp) add(pvpLive || how.start || how.end, pvpLive ? '紅藍魔王對決' : '上一場紅藍魔王對決的結算', [x.pvp.id, pvpLive]);
@@ -607,6 +613,7 @@ function endSessionState(state: State, s: StoredSession) {
   endPvpRun(s);
   endQuiz(s, state);
   endCross(s);
+  endQuad(s);
   if (session.duel) {
     session.duel.endedAt ??= Date.now();
     const kept = s.duelRuns?.find((r) => r.id === session.duel!.id);
@@ -736,10 +743,39 @@ export function settleCrossSession(state: State, id: string, at = Date.now()): {
   s.session.revision++;
   return { changed: true, deadline: null };
 }
-/** 收起十字交乘對戰。 */
-function closeCross(s: StoredSession) {
+/** 只收起十字交乘對戰（老師按「收起十字交乘」）。 */
+function closeCrossOnly(s: StoredSession) {
   endCross(s);
   s.session.cross = null;
+}
+/** 開別的活動時：收起十字交乘對戰，也收起解方程式連線對戰（兩個都是「全班各自一題」的活動）。 */
+function closeCross(s: StoredSession) {
+  closeCrossOnly(s);
+  closeQuad(s);
+}
+/** 結束解方程式連線對戰（記上結束時間與勝負），紀錄也跟著更新。 */
+function endQuad(s: StoredSession) {
+  const run = s.session.quad;
+  if (!run) return;
+  quadEnd(run, s, Date.now());
+  syncQuadRun(s);
+}
+function syncQuadRun(s: StoredSession) {
+  const run = s.session.quad;
+  const kept = run && s.quadRuns?.find((r) => r.id === run.id);
+  if (run && kept) Object.assign(kept, clone(run));
+}
+/** 時間到了還沒寫入結束：寫入（回傳這次才結束）。 */
+function settleQuad(s: StoredSession, at = Date.now()): boolean {
+  const run = s.session.quad;
+  if (!run || !quadSettle(run, s, at)) return false;
+  syncQuadRun(s);
+  s.session.revision++;
+  return true;
+}
+function closeQuad(s: StoredSession) {
+  endQuad(s);
+  s.session.quad = null;
 }
 function startQuiz(s: StoredSession, run: QuizRun, state: State) {
   endQuiz(s, state);
@@ -1193,6 +1229,10 @@ export function sessionView(state: State, stored: StoredSession, user: User, onl
   if (session.cross) {
     view.cross = crossView(session.cross, stored, user, view.serverNow);
     view.session.cross = clone(view.cross.run);
+  }
+  if (session.quad) {
+    view.quad = quadView(session.quad, stored, user, view.serverNow);
+    view.session.quad = clone(view.quad.run);
   }
   const mapBank = teacher && raidBank(session.lessonId);
   if (mapBank) view.raidMap = { title: mapBank.title, ...(mapBank.section ? { section: mapBank.section } : {}), wins: clone(state.classes[session.classId]?.raidWins?.[session.lessonId] || {}) };
@@ -2030,7 +2070,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
       return json(sessionView(state, s, user, ctx.online?.()));
     }
     const sessionMatch = path.match(
-      /^\/api\/sessions\/([\w-]+)(?:\/(control|answers|practice|danmaku|ocr|ocr-work|buzz|whiteboard|export|images|grades|quiz|pk-buzz|raid|pvp|duel|cross)(?:\/([\w-]+))?)?$/,
+      /^\/api\/sessions\/([\w-]+)(?:\/(control|answers|practice|danmaku|ocr|ocr-work|buzz|whiteboard|export|images|grades|quiz|pk-buzz|raid|pvp|duel|cross|quad)(?:\/([\w-]+))?)?$/,
     );
     if (sessionMatch) {
       const s = ownedSession(state, identifier(sessionMatch[1]), user),
@@ -2060,9 +2100,20 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         const crossDueBefore = crossDue(s);
         // 對戰時間已到、還沒結算：先走結算（記結束時間、勝負、場次紀錄），再處理這個指令
         if (session.cross) settleCrossSession(state, session.id, Date.now());
+        const quadSettled = settleQuad(s);
         // 依目前這一頁的指令（開放作答、公布結果等）可以帶 expectSlide：老師畫面上的頁和課堂目前的頁不同就不執行
         if (body.expectSlide !== undefined)
           assert(integer(body.expectSlide, 0, s.lesson.slides.length - 1) === session.slideIndex, '老師畫面上的頁和課堂目前的頁不同，這個指令沒有執行。請確認目前的頁面後再按一次。', 409);
+        // 解方程式對戰的控制一定要帶 runId：老師畫面上的場次和目前的不同（舊分頁、別人重新開始了）就不執行。
+        // 剛好在這次結算了時間到的那一場：不回錯誤（回錯誤會連結算一起丟掉），只是不執行這個指令
+        if (typeof body.action === 'string' && ['quad-pause', 'quad-team', 'quad-end', 'quad-reset', 'quad-close'].includes(body.action) && (!session.quad || session.quad.id !== body.runId)) {
+          // 先把結算存下來、推送，再告訴老師指令沒有執行（和學生端「剛好時間到」一樣）
+          if (quadSettled) {
+            await store.write(state);
+            return json({ error: '解方程式對戰已經結束或換了一場，這個指令沒有執行。' }, 409, { 'X-Classroom-Changed': '1' });
+          }
+          throw new HttpError(409, '解方程式對戰已經換了一場，這個指令沒有執行。');
+        }
         switch (body.action) {
           case 'slide':
             moveSlide(session, integer(body.index, 0, s.lesson.slides.length - 1));
@@ -2075,7 +2126,11 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             // 限時（秒）：0 或省略表示不限時；時間到就鎖住作答，老師可以加時間或結束作答。
             const seconds = body.value && body.seconds !== undefined ? integer(body.seconds, 0, 3600) : 0;
             session.activityDeadline = seconds ? Date.now() + seconds * 1000 : null;
-            if (body.value) session.practice = null;
+            if (body.value) {
+              session.practice = null;
+              // 解方程式連線對戰和一般作答不同時開（學生畫面一次只顯示一種）
+              closeQuad(s);
+            }
             break;
           }
           case 'extend': {
@@ -2111,6 +2166,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
               seconds = body.seconds !== undefined ? integer(body.seconds, 15, 600) : 60;
             session.activityOpen = false;
             session.activityDeadline = null;
+            closeQuad(s);
             const plan = seats.map((seat) => ({ seat, start: now, subs: [], items: redo(seat) }));
             session.practice = { activityId: activity.id, startedAt: now, seconds, rounds: Math.max(...plan.map((e) => e.items.length)), retry: true };
             s.practice ||= {};
@@ -2239,6 +2295,79 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           case 'duel-close':
             closeDuel(s);
             break;
+          // ── 解一元二次方程式・全班連線對戰：每位同學各自的題目（伺服器出題、逐步判定），排行與紅藍分隊 ──
+          case 'quad-start': {
+            assert(Array.isArray(body.types) && body.types.length > 0 && body.types.length <= 5, '至少要選一種題型');
+            const types = normTypes(body.types as unknown[]);
+            assert(types.length === (body.types as unknown[]).length, '題型不正確');
+            const seconds = integer(body.seconds ?? 0, 0, 1800);
+            assert(QUAD_LIVE_TIMES.includes(seconds), '限時不正確');
+            assert(body.team === undefined || typeof body.team === 'boolean', '分隊的設定不正確');
+            endQuiz(s, state);
+            session.quiz = null;
+            session.pkLobby = null;
+            session.activityOpen = false;
+            session.activityDeadline = null;
+            session.practice = null;
+            closeRaid(s, state);
+            closePvp(s);
+            closeDuel(s);
+            closeCross(s);
+            const at = Date.now();
+            const team = body.team === true;
+            const online = [...onlineSeats(state, s, ctx.online?.())];
+            const run: QuadLiveRun = { id: uuid(), startedAt: at, types, seconds, deadline: seconds ? at + seconds * 1000 : null, pausedAt: null, team, teams: team ? duelTeams(online, (n) => seatLevel(state, s, n)) : {}, winner: null };
+            session.quad = run;
+            (s.quadRuns ||= []).push(clone(run));
+            quadPrune(s);
+            quadPlayOf(s, run);
+            break;
+          }
+          case 'quad-pause': {
+            const run = session.quad;
+            assert(run, '目前沒有進行中的解方程式對戰', 409);
+            // 時間已經到了：上面的 settleQuad 已經結算，照常存下（不回錯誤，免得結算沒存到）
+            if (quadOver(run, Date.now())) break;
+            assert(typeof body.value === 'boolean', '暫停狀態不正確');
+            quadPause(run, s, body.value, Date.now());
+            syncQuadRun(s);
+            break;
+          }
+          case 'quad-team': {
+            const run = session.quad;
+            assert(run, '目前沒有進行中的解方程式對戰', 409);
+            if (quadOver(run, Date.now())) break;
+            assert(typeof body.value === 'boolean', '分隊狀態不正確');
+            run.team = body.value;
+            if (run.team) {
+              // 上線的人和已經作答過的人都要有隊伍：第一次開依程度分；之後再開，保留原來的分隊、新來的分到人少的一隊
+              const seats = new Set([...onlineSeats(state, s, ctx.online?.()), ...Object.keys(s.quadPlay?.[run.id]?.seats || {}).map(Number)]);
+              if (!Object.keys(run.teams).length) run.teams = duelTeams([...seats], (n) => seatLevel(state, s, n));
+              else for (const seat of [...seats].sort((a, b) => a - b)) quadJoin(run, seat);
+            }
+            syncQuadRun(s);
+            break;
+          }
+          case 'quad-end':
+            assert(session.quad, '目前沒有解方程式對戰', 409);
+            endQuad(s);
+            break;
+          case 'quad-reset': {
+            // 重新開始：新的一場（題型、限時、分隊保留），答對數歸零；上一場的紀錄留著
+            const old = session.quad;
+            assert(old, '目前沒有解方程式對戰', 409);
+            endQuad(s);
+            const at = Date.now();
+            const run: QuadLiveRun = { id: uuid(), startedAt: at, types: [...old.types], seconds: old.seconds, deadline: old.seconds ? at + old.seconds * 1000 : null, pausedAt: null, team: old.team, teams: clone(old.teams), winner: null };
+            session.quad = run;
+            (s.quadRuns ||= []).push(clone(run));
+            quadPrune(s);
+            quadPlayOf(s, run);
+            break;
+          }
+          case 'quad-close':
+            closeQuad(s);
+            break;
           // ── 十字交乘對戰：每位同學各自的題目（伺服器出題、判定），排行榜與紅藍拔河 ──
           case 'cross-start': {
             // 重點：新的畫面送 focus（a1／a-not-1／gcf／mix）＋ escalate（答對 3 題自動進到下一個重點，預設不前進）。
@@ -2339,7 +2468,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             break;
           }
           case 'cross-close':
-            closeCross(s);
+            closeCrossOnly(s);
             break;
           // ── 十字交乘紅藍對決：老師提早發動突發事件、換隊長、清除署名、換隊（和課堂的紅藍魔王對決一樣） ──
           case 'cross-pvp-surge':
@@ -3055,6 +3184,51 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         // serverNow：學生端在收到判定的同一刻校正時間差，冷卻倒數（mine.cool）不會因為回應延遲多算 1 秒
         return save({ ...result, revision: session.revision, over: !!run.endedAt, serverNow: Date.now(), ...(team ? { team } : {}) });
       }
+      if (action === 'quad' && method === 'POST') {
+        // 解方程式連線對戰：學生拿題目（next）、選方法（method）、交一步（step）、交十字圖（cross）；師生都可以要求結算（settle）
+        const run = session.quad;
+        assert(run && run.id === body.runId, '這一場解方程式對戰已經結束', 409);
+        const t = Date.now();
+        const quiet = (value: unknown) => json(value, 200, { 'X-Classroom-Quiet': '1' });
+        const settled = settleQuad(s, t);
+        if (body.op === 'settle') return settled ? save({ over: true, revision: session.revision }) : quiet({ over: !!run.endedAt, revision: session.revision });
+        if (settled) {
+          await store.write(state);
+          return json({ error: '這一場已經結束' }, 409, { 'X-Classroom-Changed': '1' });
+        }
+        assert(user.role === 'student', '只有學生可以參戰', 403);
+        assert(!session.ended && !run.endedAt, '這一場已經結束', 409);
+        assert(!run.pausedAt, '老師暫停中，等一下再作答', 409);
+        assert(['next', 'method', 'step', 'cross'].includes(body.op as string), '未知的操作');
+        const seatNo = user.seat!;
+        const seenAt = s.seen[String(seatNo)];
+        const presence = !seenAt || t - Date.parse(seenAt) > 30_000;
+        if (presence) s.seen[String(seatNo)] = now();
+        const joined = run.team && !run.teams[String(seatNo)];
+        if (run.team) quadJoin(run, seatNo);
+        if (joined) syncQuadRun(s);
+        const prev = quadSeat(s, run, seatNo);
+        if (body.op === 'next') {
+          assert(crossNextThrottle(`q:${session.id}:${seatNo}`, t), '太快了，等一下再試', 429);
+          if (prev?.cur) {
+            // 已經有題目：原題奉還（含做到哪一步）
+            const out = { mine: quadMine(run, s, seatNo, t), revision: session.revision };
+            if (joined) {
+              session.revision++;
+              return save({ ...out, revision: session.revision });
+            }
+            return presence ? save(out) : quiet(out);
+          }
+          assert(!prev?.cool || t >= prev.cool, '答錯了，等一下才能拿下一題', 429);
+          issueQuad(run, s, seatNo, t);
+          session.revision++;
+          return save({ mine: quadMine(run, s, seatNo, t), revision: session.revision });
+        }
+        const result = submitQuad(run, s, seatNo, body, t);
+        session.revision++;
+        // serverNow：學生端在收到判定的同一刻校正時間差（冷卻倒數用伺服器時間）
+        return save({ ...result, mine: quadMine(run, s, seatNo, t), revision: session.revision, serverNow: Date.now() });
+      }
       if (action === 'raid' && method === 'POST') {
         // 魔王戰：選角色、選一類題目（每一題都可以換）、作答（答錯鎖 5 秒）
         assert(user.role === 'student', '只有學生可以參戰', 403);
@@ -3277,6 +3451,8 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           duelPlay: s.duelPlay || {},
           crossRuns: s.crossRuns || [],
           crossLog: crossExport(s),
+          quadRuns: s.quadRuns || [],
+          quadLog: quadExport(s),
         };
         const csvCell = (value: unknown) =>
           `"${String(value)

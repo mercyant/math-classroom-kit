@@ -1,0 +1,3 @@
+你是唯讀審查者。這是「解一元二次方程式・全班連線對戰」的第 3 輪（最後一輪）複審。前兩輪意見在 docs/CODEX-REVIEW-2026-12-11-quad-live.md、docs/CODEX-REREVIEW-2026-12-11-quad-live.md，處理方式寫在 docs/REVIEW-2026-12-11-quad-live.md 最後兩節。
+用 git diff、git status 看目前未提交的變更（新檔直接讀）。請確認第 2 輪的阻擋（cur.ids 亂數公開 id）與應修（nonces、教師控制 runId 必帶與到期結算、錯誤回應範圍檢查、拖拉收尾、測試）是否真的修好，以及修正有沒有引入新問題（例如舊資料沒有 cur.ids 時 pubId 丟例外、答案卡 tried 對應、runId 必帶擋掉正常操作或 e2e、quadStale 時回應內容）。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。

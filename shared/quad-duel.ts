@@ -817,3 +817,21 @@ export function quadTypePool(type: QuadType, draws = 200_000): Map<string, strin
   }
   return pool;
 }
+
+/**
+ * 全班連線版（worker/quad-live.ts）：一位同學自己的第 index 題（不是左右一對）。
+ * 題型照選到的題型一輪一輪出（quadTypeAt，seed 每位同學不同）；avoid 是這位同學做過的題（polyKey），
+ * 先試指定的式子樣子、再試同一題型的其他樣子；都撞題才允許重複。
+ */
+export function quadSoloItem(seed: number, types: readonly QuadType[], index: number, avoid: ReadonlySet<string>): QuadItem {
+  const list = normTypes(types);
+  if (!list.length) throw new Error('至少要選一種題型');
+  const [type, kind0, shape0] = quadShapeAt(list, seed, index);
+  const shapes: [QuadKind, string][] = [[kind0, shape0], ...TYPE_SHAPES[type].map(([ks]) => ks).filter(([k, s]) => k !== kind0 || s !== shape0)];
+  for (const [kind, shape] of shapes)
+    for (let a = 0; a < 40; a++) {
+      const it = makeItem(seed, type, kind, shape, 0, index, a);
+      if (!avoid.has(it.key)) return it;
+    }
+  return makeItem(seed, type, kind0, shape0, 0, index, 0);
+}

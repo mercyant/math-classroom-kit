@@ -1,0 +1,8 @@
+你是唯讀審查者。審查「解一元二次方程式・全班連線對戰」這次未提交的變更（用 git diff、git status 看；新檔 worker/quad-live.ts、src/quad-live.ts、src/quad-live.css、tests/quad-live.test.mjs、tests/e2e/quad-live.spec.ts、docs/QUAD-LIVE.md、docs/REVIEW-2026-12-11-quad-live.md 請直接讀）。
+需求與設計見 docs/QUAD-LIVE.md、docs/REVIEW-2026-12-11-quad-live.md。重點：
+1. 答案保密：學生能拿到的任何資料（POST /api/sessions/:id/quad 回應、/api/student/session、推送的 SessionView、匯出權限）是否洩漏答案、正確格子值、最佳做法、題型、或能推出答案的資訊（例如磚的順序、答案卡 opt 與選項的對應、tried 清單）？
+2. 伺服器判定（worker/quad-live.ts submitQuad）：每一步是否真的在伺服器判；stepId／itemId／runId 檢查、冷卻、0.3 秒間隔、每分鐘上限能不能被繞過；重送、並發、舊場次、暫停、結束、重新開始後的請求會不會錯算分或拿到別人的題。
+3. 計分與排行、紅藍分隊（quadRows、quadTeams、quadWinner、team join、晚到的人）、結算（settleQuad、quadExpired、沒有 alarm 的情況）是否正確；和其他課堂活動互斥（closeCross/closeQuad、endSessionState）有沒有漏。
+4. 前端（src/quad-live.ts、src/main.ts 相關段落）：revision 與推送合併、範圍／世代守衛、送出中狀態、拖拉與點選（bindQuadDrag、click 吞掉的處理）、本機等 0.33 秒再送、重新整理接回、遊戲區卡片 refreshQuadLiveCard 保留選擇；有沒有卡死、重複送出或舊回應蓋掉新狀態。
+5. 資料契約（shared/types.ts、worker/app.ts 的 quad-start 等控制的驗證）、測試是否真的證明了宣稱的行為。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。

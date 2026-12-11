@@ -1,0 +1,5 @@
+你是唯讀審查者。這是「解一元二次方程式・全班連線對戰」的複審。第 1 輪的意見在 docs/CODEX-REVIEW-2026-12-11-quad-live.md，處理方式寫在 docs/REVIEW-2026-12-11-quad-live.md 最後一節〈Codex 第 1 輪的處理〉。
+請用 git diff、git status 看目前未提交的變更（新檔 worker/quad-live.ts、src/quad-live.ts、src/quad-live.css、tests/quad-live.test.mjs、tests/e2e/quad-live.spec.ts、docs/QUAD-LIVE.md 直接讀），確認：
+1. 第 1 輪的每一條阻擋與應修是否真的修好（公開 id／鹽 pubId、分隊重開、activity／practice-start 互斥與 closeCrossOnly、pending 結算、nonce、教師控制 runId、晚到回應、拖拉收尾、測試）。
+2. 修正有沒有引入新問題：例如 pubId 碰撞或可預測、答案卡 tried 的 id 對應、重新整理後 id 不一致、nonce 讓正常的再試被擋、pending 時學生還能作答、runId 檢查擋掉正常操作、window 監聽重複或洩漏。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。

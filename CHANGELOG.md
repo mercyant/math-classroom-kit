@@ -1,6 +1,18 @@
 # 版本紀錄
 
 
+## 未部署 — 2026-12-11（feat/quad-live：解一元二次方程式・全班連線對戰）
+
+- 老師說「開始做連線版」。每位同學在自己的 iPad 上各做一題，流程和大屏一樣：選方法 → 拖數字磚做計算過程 → 拖答案卡；十字交乘做十字圖。
+- 伺服器出題、逐步判定、決定冷卻：選錯方法或答案卡 3 秒，步驟填錯 2.5 秒。
+- 學生拿不到答案、正確格子、最佳做法、題型；磚和卡片的 id 由伺服器亂數產生。
+- 答對後才公布解、計算過程、題型、最佳做法與 ★。
+- 大螢幕：即時排行（題數→★）、全班答對、最近答對；可以暫停、結束、重新開始；可開紅藍分隊（比題數再比 ★，不拔河）。
+- 入口：遊戲區「解一元二次方程式對戰」→「全班連線對戰」卡片，或課堂裡的控制區。
+- 細節見 docs/QUAD-LIVE.md、docs/REVIEW-2026-12-11-quad-live.md。
+- Codex 第 1 輪 3 條阻擋、第 2 輪 1 條、第 3 輪 1 條，都已修正。
+- 測試：單元 quad-live 20／20；e2e quad-live 3／3，舊的 e2e（cross-live、quad-duel、games、mastery、stage-focus）都過。
+
 ## 已部署 — 2026-12-11（Worker 版本 4e1b63bd；第 4 章對戰：公式解不被截、平方形式直接開平方、不洩漏題型，main d5cea56）
 
 - 老師在 86 吋大屏（1920×1080）試玩回報三件事。部署前線上版本 ddc268bb（回退：`npx wrangler rollback ddc268bb-ddf1-4335-9e56-b49d5246a62a --env production`）。`npm run check` 338／338；e2e quad-duel 25／25、stage-focus＋games＋cross-duel＋mastery 29／29。正式站首頁、`/m/` 200，登入頁無 console error，前端 index-DOf2Q9mk.js 含新版面。

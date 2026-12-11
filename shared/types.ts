@@ -2,6 +2,8 @@ import type { RaidConfig, RaidDifficulty, RaidKind, RaidRole, RaidSeatStats, Rai
 import type { DuelSeatStats, DuelState, DuelTeam, DuelTok } from './duel';
 import type { CrossCard, CrossJudge, CrossLevel, Trinomial } from './cross';
 import type { CrossFocusId } from './game-focus';
+import type { QuadAnswer, QuadMethod, QuadType } from './quad-duel';
+import type { StepSeg } from './quad-steps';
 import type { PvpConfig, PvpKind, PvpRankRow, PvpRole, PvpState, PvpTeam, PvpBoard, PvpSeatStats } from './raid-pvp';
 export type Role = 'teacher' | 'student';
 export interface User {
@@ -669,6 +671,8 @@ export interface Session {
   pvp?: PvpRun | null;
   /** 目前（或剛結束）的十字交乘對戰（只有設定與分隊，題目與答案只在伺服器）。 */
   cross?: CrossRun | null;
+  /** 目前（或剛結束）的解一元二次方程式全班連線對戰（只有設定與分隊，題目與答案只在伺服器）。 */
+  quad?: QuadLiveRun | null;
   id: string;
   classId: string;
   className: string;
@@ -790,6 +794,8 @@ export interface SessionView {
   pvp?: PvpView;
   /** 十字交乘對戰（進行中或剛結束）。 */
   cross?: CrossLiveView;
+  /** 解一元二次方程式全班連線對戰（進行中或剛結束）。 */
+  quad?: QuadLiveView;
   /**
    * 學生：作答開放中時彈幕有限制（只有答對的同學能送，這一題每人 3 則）。
    * limited 為 false 表示平常時間，不限則數。
@@ -1025,6 +1031,114 @@ export interface CrossLiveView {
   mine?: CrossLiveMine & { team?: DuelTeam; rank?: number; players: number; item?: CrossLiveItem };
   /** 紅藍對決的戰況、角色、隊長、排行榜（和課堂的紅藍魔王對決同一份畫面資料；run 是換算好的戰鬥時鐘）。 */
   pvp?: PvpView;
+}
+
+/* ───────────── 解一元二次方程式・全班連線對戰（worker/quad-live.ts） ───────────── */
+/** 一場（存在 session.quad；題目、答案、計算過程只在伺服器）。 */
+export interface QuadLiveRun {
+  id: string;
+  startedAt: number;
+  /** 老師選的題型（至少一種）。 */
+  types: QuadType[];
+  /** 限時秒數（0＝不限時）。 */
+  seconds: number;
+  deadline: number | null;
+  pausedAt: number | null;
+  endedAt?: number;
+  /** 紅藍分隊（比兩隊答對題數，一樣再比 ★）。 */
+  team: boolean;
+  teams: Record<string, DuelTeam>;
+  winner: DuelTeam | 'draw' | null;
+}
+/** 學生看到的一塊磚：只有畫面要的字，沒有比對用的 key、數值。opt＝答案卡是第幾個選項。 */
+export interface QuadLiveTile {
+  id: string;
+  tex?: string;
+  text?: string;
+  opt?: number;
+  neg?: boolean;
+}
+/** 學生看到的一步：模板、格子、磚（沒有可接受的填法）。 */
+export interface QuadLiveStep {
+  id: string;
+  title: string;
+  segs: StepSeg[];
+  slots: string[];
+  tiles: QuadLiveTile[];
+  final?: boolean;
+  /** 最後一步：四個選項（畫答案卡用，不標正解）。 */
+  options?: QuadAnswer[];
+  /** 最後一步答錯過的答案卡（停用）。 */
+  tried?: string[];
+}
+/** 學生手上的一題（每次回應、推送都是伺服器的完整狀態；重新整理照樣接回去）。 */
+export interface QuadLiveItem {
+  id: string;
+  /** 這位同學的第幾題（從 1 開始）。 */
+  n: number;
+  /** 題目（LaTeX）。 */
+  eq: string;
+  /** 畫面上的方法卡。 */
+  shown: QuadMethod[];
+  /** 選過、做不下去的方法（停用）。 */
+  tried: QuadMethod[];
+  method?: QuadMethod;
+  stage: 'method' | 'cross' | 'work';
+  /** 已經寫出的過程（整理與做對的每一步）。 */
+  lines: string[];
+  step?: QuadLiveStep;
+  /** 十字交乘：十字圖（左欄固定時不用放 x 係數卡）。 */
+  cross?: { poly: Trinomial; leadLocked: boolean; cards: CrossCard[] };
+}
+/** 答對後才公布：這題的題型、最佳做法、有沒有拿到 ★。 */
+export interface QuadLiveReveal {
+  itemId: string;
+  n: number;
+  eq: string;
+  /** 這一題的解（答對後才給）。 */
+  answer: QuadAnswer;
+  /** 做完的計算過程（答對後的畫面用）。 */
+  lines: string[];
+  type: QuadType;
+  best: QuadMethod[];
+  method: QuadMethod;
+  star: boolean;
+}
+export interface QuadLiveMine {
+  solved: number;
+  stars: number;
+  misses: number;
+  streak: number;
+  /** 冷卻到什麼時候（伺服器時間；答錯後）。 */
+  cool?: number;
+  team?: DuelTeam;
+  rank?: number;
+  players: number;
+  item?: QuadLiveItem;
+  /** 上一題答對時的公布（下一題拿到之前一直顯示）。 */
+  last?: QuadLiveReveal;
+}
+export interface QuadLiveRow {
+  seat: number;
+  solved: number;
+  stars: number;
+  misses: number;
+  streak: number;
+  team?: DuelTeam;
+}
+export interface QuadLiveView {
+  /** 學生拿到的 run.types 是空的（題型不給學生看）。 */
+  run: QuadLiveRun;
+  left: number | null;
+  /** 時間到了但還沒寫進紀錄（畫面先當作結束；前端要送 settle）。 */
+  pending?: true;
+  teams?: { size: Record<DuelTeam, number>; solved: Record<DuelTeam, number>; stars: Record<DuelTeam, number> };
+  /** 老師：排行、全班答對題數、最近答對。 */
+  rows?: QuadLiveRow[];
+  totals?: { players: number; solved: number; stars: number; misses: number };
+  recent?: { seat: number; id: string; n: number; eq: string; method: QuadMethod; star: boolean; at: number }[];
+  /** 學生：自己的狀態與目前這一題。 */
+  mine?: QuadLiveMine;
 }
 
 /* ───────────── 學習紀錄與回家作業 ───────────── */

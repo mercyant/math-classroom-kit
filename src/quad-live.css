@@ -1,0 +1,190 @@
+/* 解一元二次方程式・全班連線對戰（src/quad-live.ts）；大螢幕、作答卡的殼沿用 cross-live.css 的 .xl-*，計算過程沿用 quad.css 的 .qd-* */
+
+/* 對戰中的學生：作答卡佔滿整個畫面（教材先收起來） */
+.student-room.ql-on .room-main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.student-room.ql-on .stage-col,
+.student-room.ql-on .phone-tabs {
+  display: none;
+}
+.student-room.ql-on .panel-col {
+  display: flex;
+}
+.student-room.ql-on .panel-col .panel-scroll {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* 學生作答卡 */
+.ql-card .ql-q {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 6px 0 4px;
+}
+.ql-n {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.ql-eq {
+  font-size: 26px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ql-body {
+  /* iPad 的作答卡（寬 ~700–900px）：格子、字比大屏小一點，觸控熱區至少 44px */
+  --qd-tile: 58px;
+  --qd-font: 26px;
+  overflow: visible;
+  padding: 4px 0;
+}
+.ql-body .qd-methods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ql-body .qd-method {
+  min-height: 64px;
+  font-size: 22px;
+}
+.ql-body .qd-lines {
+  font-size: 18px;
+}
+.ql-body .qd-step-title {
+  font-size: 16px;
+}
+.ql-body .qd-method-tag {
+  font-size: 15px;
+}
+.ql-body.locked .qd-tray,
+.ql-body.locked .xl-tray {
+  opacity: 0.55;
+}
+.ql-body .qd-slot:disabled {
+  cursor: default;
+  color: inherit;
+}
+.qd-tile.used {
+  opacity: 0.35;
+}
+.ql-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow: 0 10px 24px #0003;
+}
+.ql-flash {
+  min-height: 1.4em;
+  margin: 6px 0 0;
+  text-align: center;
+  font-weight: 800;
+}
+.ql-flash.good {
+  color: #1f8a4c;
+}
+.ql-flash.bad {
+  color: #b42f33;
+}
+.ql-flash.hint {
+  color: var(--muted);
+}
+.ql-xpoly {
+  font-size: 22px;
+}
+.ql-card .xl-slot.no {
+  border-color: var(--red, #d64545);
+  background: #fdeaea;
+}
+
+/* 答對後的公布 */
+.ql-reveal {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  text-align: center;
+}
+.ql-good {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  color: #1f8a4c;
+}
+.ql-answer,
+.ql-reveal-type,
+.ql-reveal-star {
+  margin: 0;
+  font-size: 18px;
+}
+.ql-reveal-star.star {
+  color: #b07a00;
+  font-weight: 800;
+}
+
+/* 老師大螢幕 */
+.ql-board .ql-types {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.ql-row .ql-solved b {
+  font-size: 1.3em;
+}
+.ql-row .ql-star {
+  color: #b07a00;
+  font-weight: 800;
+}
+.ql-teams {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 6px 0;
+}
+.ql-team {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 18px;
+}
+.ql-team strong {
+  font-size: 1.5em;
+}
+.ql-team.red {
+  background: #d64545;
+}
+.ql-team.blue {
+  background: #2f6fd6;
+}
+.ql-vs {
+  font-weight: 900;
+  color: var(--muted);
+}
+.ql-game-card .qd-types {
+  margin: 8px 0;
+}
+.ql-reveal-lines {
+  width: auto;
+  font-size: 18px;
+}
+.ql-reveal-lines .qd-line:nth-last-child(n + 4) {
+  display: block;
+}
+.ql-body .qd-tray.answers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ql-body .qd-tile.answer {
+  min-width: 0;
+}
+/* 十字圖卡片在 iPad 上要能拖：不讓瀏覽器接手捲動 */
+.ql-body .xl-card-btn {
+  touch-action: none;
+}
