@@ -209,7 +209,8 @@ const BOARD_ICON: Record<PvpBoard, PvpRole> = { guard: 'guard', archer: 'archer'
 function rankValue(b: PvpBoard, r: PvpRankRow, l: Pick<PvpLive, 'level'>) {
   if (b === 'guard') return `<b>${r.main}</b> 秒<small>擋下 ${r.sub}</small>`;
   if (b === 'archer') return `<b>${r.main}</b> 傷害<small>${levelOf(l, 'attack')}答對 ${r.sub}</small>`;
-  return `<b>${Math.round(r.main)}</b>% 大招能量<small>大招 ${r.sub} 次</small>`;
+  // 累計的大招能量用「幾發」表示（100% 能量＝1 發），不寫成看不懂的 1271%
+  return `<b>${(Math.round(r.main / 10) / 10).toFixed(1)}</b> 發能量<small>大招 ${r.sub} 次</small>`;
 }
 export function pvpRanksHtml(l: Pick<PvpLive, 'ranks' | 'roles' | 'level'>, cls = ''): string {
   return `<div class="pvp-ranks ${cls}" data-testid="pvp-ranks">${PVP_BOARDS.map((b) => {
@@ -220,13 +221,13 @@ export function pvpRanksHtml(l: Pick<PvpLive, 'ranks' | 'roles' | 'level'>, cls 
         ? rows
             .map((r, i) => {
               const role = l.roles[String(r.seat)] || BOARD_ICON[b];
-              const stars = r.stars ? `<span class="pvp-stars" title="突發事件 2 題全對 ${r.stars} 次">${'★'.repeat(Math.min(5, r.stars))}${r.stars > 5 ? `×${r.stars}` : ''}</span>` : '';
+              const stars = r.stars ? `<span class="pvp-stars" title="突發事件 2 題全對 ${r.stars} 次">${r.stars > 2 ? `★×${r.stars}` : '★'.repeat(r.stars)}</span>` : '';
               return `<li class="t-${r.team}"><span class="pvp-rk">${i + 1}</span>${pvpRoleSvg(r.team, role, 'tiny')}<span class="pvp-who"><b>${r.seat} 號</b>${stars}${r.bonus ? `<span class="pvp-bonus" title="加分題答對 ${r.bonus} 題">✨${r.bonus}</span>` : ''}${r.challenge ? `<i class="pvp-chal" title="挑戰成功 ${r.challenge} 次：突發事件做的是自己平常最少做的一類，而且答對">🎯${r.challenge > 1 ? r.challenge : ''}</i>` : ''}</span><span class="pvp-val">${rankValue(b, r, l)}</span></li>`;
             })
             .join('')
         : '<li class="pvp-empty">還沒有人上榜</li>'
     }</ol></section>`;
-  }).join('')}<p class="pvp-rank-key">★ 突發事件 2 題全對　✨ 加分題答對　🎯 挑戰成功（做自己平常最少做的一類也答對）</p></div>`;
+  }).join('')}<p class="pvp-rank-key">★ 突發事件 2 題全對　✨ 加分題答對　🎯 挑戰成功（做自己平常最少做的一類也答對）　術者榜：蓄滿一次大招＝1 發能量</p></div>`;
 }
 
 /* ───────── 大螢幕 ───────── */

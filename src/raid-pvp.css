@@ -435,10 +435,17 @@
   text-align: center;
 }
 .pvp-who {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 座號一定完整；★✨🎯 標記放不下就換行（不截斷、不和右邊數字疊在一起） */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  min-width: 0;
   font-weight: 700;
+  line-height: 1.15;
+}
+.pvp-who b {
+  white-space: nowrap;
 }
 .pvp-stars {
   margin-left: 4px;
@@ -464,7 +471,9 @@
   white-space: nowrap;
 }
 .pvp-val small {
-  margin-left: 4px;
+  display: block;
+  font-size: 0.78em;
+  line-height: 1.1;
   opacity: 0.75;
 }
 .pvp-role-svg {

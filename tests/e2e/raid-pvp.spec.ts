@@ -190,6 +190,26 @@ test('raid pvp: two teams answer together, captain orders and signs, a surge eve
   await expect(tp.getByTestId('pvp-result')).toContainText('突擊榜');
   await expect(tp.getByTestId('pvp-result')).toContainText('術者榜');
   await tp.screenshot({ path: resolve(shots, 'result.png') });
+  // 老師 12/11 試玩：「全部成績」按開後會被每 0.25 秒的重畫收起來 → 展開後等幾秒仍然打開、看得到每一位
+  const all = tp.locator('[data-testid="pvp-result"] details.pvp-table-wrap');
+  await all.locator('summary').click();
+  await tp.waitForTimeout(3000);
+  await expect(all).toHaveJSProperty('open', true);
+  await expect(all.locator('tbody tr').last()).toBeVisible();
+  await all.locator('tbody tr').last().scrollIntoViewIfNeeded();
+  await expect(all.locator('tbody tr').last()).toBeInViewport();
+  // 排行榜：座號完整（不被截斷），座號欄和右邊的數字不重疊
+  const rows = await tp.locator('[data-testid="pvp-result"] .pvp-rank li:not(.pvp-empty)').evaluateAll((els) =>
+    els.map((li) => {
+      const who = li.querySelector('.pvp-who')!.getBoundingClientRect(),
+        val = li.querySelector('.pvp-val')!.getBoundingClientRect(),
+        seat = li.querySelector('.pvp-who b') as HTMLElement;
+      return { text: li.textContent, overlap: who.right > val.left + 0.5, cut: seat.scrollWidth > seat.clientWidth + 0.5 || seat.getBoundingClientRect().right > who.right + 0.5 };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  for (const r of rows) expect(r, r.text || '').toMatchObject({ overlap: false, cut: false });
+  await tp.screenshot({ path: resolve(shots, 'result-all-open.png') });
   await expect(students[0].getByTestId('pvp-my-result')).toBeVisible();
   await students[0].screenshot({ path: resolve(shots, 'student-result.png') });
   await expect(tp.getByTestId('pvp-again')).toBeVisible();
