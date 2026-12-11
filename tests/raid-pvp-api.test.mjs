@@ -297,6 +297,10 @@ test('突發事件（Codex 審核）：學生看不到別人的事件明細；�
   assert.equal(typeof q3.tok, 'number');
   assert.equal(typeof q3.sg, 'number', 'drawn during an event');
   assert.equal((await pvp('seat1', { op: 'answer', choice: 0, q: q3.id, tok: q3.tok - 1 })).status, 409, 'same id, older draw');
+  // 出題憑證是序號：每一次出題都不一樣
+  const seq = f.data.sessions[s.id].pvpPlay[run.id].seats['1'].seq;
+  assert.equal(q3.tok, seq);
+  assert.ok(seq >= 3);
   // 其他人做完 → 事件結算
   for (const w of ['seat2', 'seat3', 'seat4']) await two(w);
   const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;

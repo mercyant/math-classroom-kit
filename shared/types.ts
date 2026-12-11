@@ -400,7 +400,9 @@ export interface PvpSeat {
   /** 開戰後最後一次換角色的時間（20 秒冷卻）。 */
   roleAt?: number;
   /** 目前這一題；sg＝在第幾次突發事件中抽的（事件結束後就不算，要重新抽）。 */
-  cur?: { kind: PvpKind; id: string; order: number[]; at: number; sg?: number };
+  cur?: { kind: PvpKind; id: string; order: number[]; at: number; sg?: number; tok?: number };
+  /** 出題序號（每次出新題加 1；作答時的出題憑證，答完清掉 cur 也不重來）。 */
+  seq?: number;
   lockUntil?: number;
   used: Partial<Record<PvpKind, string[]>>;
 }

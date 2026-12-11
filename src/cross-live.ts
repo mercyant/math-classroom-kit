@@ -300,7 +300,7 @@ export function crossLiveGameCardHtml(sessions: Session[]): string {
 function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
   const it = v.mine?.item;
   if (!it || it.sg === undefined || !v.pvp) return it;
-  return pvpNow(pvpLiveOf(v.pvp), H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
+  return pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
 }
 function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   const runId = v.run.id;
@@ -529,7 +529,7 @@ export function maybeSettle(v: SessionView | null, teacher: boolean) {
   const now = H.serverTime();
   const delay = teacher ? 300 : 800 + settleJitter;
   // 紅藍對決：大螢幕已經算出勝負（例如大招落下打倒城堡）就請伺服器結算，不等到時限（學生端靠伺服器 alarm）
-  const decided = teacher && !!cv.pvp && !!pvpNow(pvpLiveOf(cv.pvp), now).result;
+  const decided = teacher && !!cv.pvp && !!pvpNow(crossPvpLive(cv)!, now).result;
   if (now < cv.run.deadline + delay && !decided) return;
   if (crossLocal.settle.run === cv.run.id && Date.now() - crossLocal.settle.at < 3000) return;
   crossLocal.settle = { run: cv.run.id, at: Date.now() };
@@ -677,7 +677,7 @@ export async function fetchNext(auto = false, kind?: PvpKind) {
     ensureScope(now);
     if (gen !== crossLocal.gen || now?.session.id !== session || now.cross?.run.id !== run) return;
     const mine = now.cross.mine || blankMine(cv.run.level);
-    const ended = r.item.sg !== undefined && !!now.cross.pvp?.state.surge?.done.some((d) => d.i === r.item.sg);
+    const ended = r.item.sg !== undefined && !!now.cross.pvp && !!pvpNow(crossPvpLive(now.cross)!, H.serverTime()).surge?.done.some((d) => d.i === r.item.sg);
     if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id) && !ended) {
       crossLocal.revision = r.revision;
       now.cross.mine = { ...mine, item: r.item, ...(r.team ? { team: r.team } : {}) };

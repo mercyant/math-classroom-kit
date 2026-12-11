@@ -94,12 +94,13 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       D.refresh();
       const r = await D.api<PvpAnswerResult & { revision?: number }>(path, 'POST', { runId: run, op: 'answer', choice, q: q.id, tok: q.tok });
       if (!live()) return;
-      if (typeof r.revision === 'number') notePvpRevision(run, r.revision);
+      if (r.correct) D.playCorrect();
+      // 回應比畫面上的狀態舊（較新的推送或回應先到，例如另一個分頁已經作答、換題）：不蓋掉新的題目、回饋與冷卻
+      if (!fresh(r.revision)) return;
       pvpLocal.flash = pvpFlashHtml(r, q.options);
       pvpLocal.flashRun = run;
-      if (r.correct) D.playCorrect();
       const m = mine();
-      if (m.question?.id === q.id) delete m.question;
+      if (m.question?.id === q.id && m.question.tok === q.tok) delete m.question;
       if (r.lockUntil) m.lockUntil = r.lockUntil;
     }
   } catch (e) {

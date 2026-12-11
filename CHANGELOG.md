@@ -7,8 +7,9 @@
 - 十字交乘限時對戰的拔河改成紅藍對決（L1／L2／L3 對應三招），共用同一套引擎。
 - 突發事件（老師 12/11 決定）：做完 2 題可做加分題（只加個人 ✨）；兩隊各 80% 做完就結算，上限依題型記憶 40／理解 60／應用 90 秒，沒做完算錯。
 - 遊戲性試玩：策略對打數千場、情境模擬、3 場機器學生實機試玩、國中生視角，報告與建議在 `docs/PLAYTEST-2026-12-11-raid-pvp.md`（規則調整尚未套用，等老師決定）。
-- Codex 審核：第 1 輪 `docs/CODEX-REVIEW-2026-12-11-raid-pvp.md`、第 2 輪 `docs/CODEX-REREVIEW-2026-12-11-raid-pvp.md`、第 3 輪 `docs/CODEX-REREVIEW2-2026-12-11-raid-pvp.md`，各輪阻擋已修。
-- 測試：單元 321／321；e2e raid-pvp＋cross-pvp＋cross-live 14／14。
+- Codex 審核：第 1 輪 `docs/CODEX-REVIEW-2026-12-11-raid-pvp.md`、第 2 輪 `docs/CODEX-REREVIEW-2026-12-11-raid-pvp.md`、第 3 輪 `docs/CODEX-REREVIEW2-2026-12-11-raid-pvp.md`、第 4 輪 `docs/CODEX-REREVIEW3-2026-12-11-raid-pvp.md`，各輪阻擋已修。
+- 測試：單元 322／322；e2e raid-pvp＋cross-pvp＋cross-live 14／14。
+- 題目量查核：`docs/PLAYTEST-2026-12-11-raid-pvp.md` 第 8 節（g9-1-1c 理解 24 題偏少）。
 
 ## 已部署 — 2026-12-10（Worker 版本 dc59787a；第 4 章對戰改成「選方法 → 拖拉計算過程 → 拖答案卡」，合併 feat/g8-4-quad-steps → main 9ccfab1）
 

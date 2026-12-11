@@ -554,3 +554,17 @@ test('血量固定精度：數學上恰好歸零就判勝（不會剩 1e-12）',
     assert.equal(s.side[t].hp, fix(s.side[t].hp));
   }
 });
+
+test('突發事件（Codex 第 4 輪）：事件中換隊後的人數帶到下一次事件開場', () => {
+  const c = S(3);
+  const full = P.pvpReplay(c, [], P.pvpMaxMs(c));
+  const ev1 = full.surge.done[0].at;
+  const w55 = { red: 5, blue: 5 };
+  const acts = [ans(1000, 1, 'red', 'shield', true, 5, { ws: w55 }), ans(1000, 21, 'blue', 'shield', true, 5, { ws: w55 })];
+  acts.push({ t: ev1 + 100, seat: 1, team: 'blue', kind: 'attack', op: 'team', w: 6, ws: { red: 4, blue: 6 } });
+  const s = P.pvpReplay(c, acts, P.pvpMaxMs(c));
+  assert.equal(s.surge.done.length, 3);
+  const s2 = P.pvpReplay(c, acts, s.surge.done[1].at + 1);
+  assert.deepEqual(s2.surge.cur.w, { red: 4, blue: 6 });
+  assert.deepEqual(P.pvpSurgeDone(c, s2.surge.cur).need, { red: 4, blue: 5 });
+});

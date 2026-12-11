@@ -172,20 +172,24 @@ export function pvpDraw(bank: RaidBank, seat: PvpSeat, kind: unknown, now: numbe
   const rs = seat as unknown as Parameters<typeof newQuestion>[1];
   // 同一類又按一次：原題奉還；換一類、或跨過突發事件（事件中抽的、事件前抽的）：換新題
   if (seat.cur?.kind !== kind || seat.cur?.sg !== sg) {
-    const prevAt = seat.cur?.at ?? 0;
     newQuestion(bank, rs, kind as PvpKind, now);
-    // 出題憑證（at）每次都不一樣：同一毫秒再抽也往後加 1
-    if (seat.cur && seat.cur.at <= prevAt) seat.cur.at = prevAt + 1;
+    // 出題憑證：每一次出題的序號（同一毫秒、答完再抽到同一題也不一樣）
+    seat.seq = (seat.seq || 0) + 1;
+    if (seat.cur) seat.cur.tok = seat.seq;
     if (sg !== undefined && seat.cur) seat.cur.sg = sg;
   }
   return pvpQuestion(bank, seat)!;
+}
+/** 這一題的出題憑證（舊資料沒有序號就用出題時間）。 */
+export function pvpTok(cur: NonNullable<PvpSeat['cur']>) {
+  return cur.tok ?? cur.at;
 }
 export function pvpQuestion(bank: RaidBank, seat: PvpSeat) {
   if (!seat.cur) return undefined;
   const q = questionFor(bank, seat.cur);
   if (!q) return undefined;
   const { kind, id, topic, stem, figure, options } = q;
-  return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options, tok: seat.cur.at, ...(seat.cur.sg !== undefined ? { sg: seat.cur.sg } : {}) };
+  return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options, tok: pvpTok(seat.cur), ...(seat.cur.sg !== undefined ? { sg: seat.cur.sg } : {}) };
 }
 /** 作答：判斷對錯，記下動作；答錯鎖 5 秒（應用題 3 秒）。 */
 export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number, surge = false) {

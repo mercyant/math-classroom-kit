@@ -350,6 +350,8 @@ export interface PvpSeatStats {
 }
 export interface PvpState {
   t: number;
+  /** 最新的兩隊人數（2026-12-11 之後：有帶 ws 的動作才開始記；突發事件開始時的人數用）。 */
+  ws?: Record<PvpTeam, number>;
   side: Record<PvpTeam, PvpSide>;
   result: PvpTeam | 'draw' | null;
   endAt?: number;
@@ -421,7 +423,7 @@ function startSurge(c: PvpConfig, s: PvpState, at: number) {
   const kind = PVP_SURGE_KINDS[g.count % PVP_SURGE_KINDS.length];
   g.count++;
   g.next = null;
-  g.cur = { i: g.count, kind, at, end: at + pvpSurgeMax(c, kind), by: {}, w: { red: s.side.red.acted ? s.side.red.w : 0, blue: s.side.blue.acted ? s.side.blue.w : 0 } };
+  g.cur = { i: g.count, kind, at, end: at + pvpSurgeMax(c, kind), by: {}, w: s.ws ? { ...s.ws } : { red: s.side.red.acted ? s.side.red.w : 0, blue: s.side.blue.acted ? s.side.blue.w : 0 } };
   push(s, { t: at, k: 'surge', kind, n: g.count });
 }
 /** 每隊做完 per 題的人數、要幾個人做完才結算（隊伍人數 × quorum%，無條件進位；至少 1 人）。 */
@@ -747,6 +749,9 @@ export function pvpAdvance(c: PvpConfig, s: PvpState, to: number): PvpState {
 export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
   pvpAdvance(c, s, a.t);
   if (s.result) return s;
+  // 最新的兩隊人數：帶 ws 的動作整份更新；之後一般動作的 w 是自己隊伍當下的人數
+  if (a.ws) s.ws = { red: a.ws.red || 0, blue: a.ws.blue || 0 };
+  else if (s.ws && a.op !== 'surge') s.ws[a.team] = a.w;
   if (a.op === 'surge') {
     const at = pvpSurgeEarly(c, s, a.t);
     if (at !== null) s.surge!.next = at;
