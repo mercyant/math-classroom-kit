@@ -1709,7 +1709,7 @@
         "options": [
           "兩弧都是 $45^\\circ$，$\\overset{\\frown}{AB}$ 長 $2\\pi$、$\\overset{\\frown}{CD}$ 長 $3\\pi$",
           "兩弧都是 $45^\\circ$，長度都是 $2\\pi$",
-          "$\\overset{\\frown}{AB}$ 是 $45^\\circ$，$\\overset{\\frown}{CD}$ 是 $135/2^\\circ$",
+          "$\\overset{\\frown}{AB}$ 是 $45^\\circ$，$\\overset{\\frown}{CD}$ 是 $67.5^\\circ$",
           "兩弧的長度都是 $3\\pi$，度數不相等"
         ],
         "answer": 0,
@@ -3227,7 +3227,7 @@
           "$\\dfrac{45}{2}^\\circ$"
         ],
         "answer": 0,
-        "explanation": "一格是 $360^\\circ\\div8=45^\\circ$，$\\overset{\\frown}{AB}$ $=135^\\circ$，$\\angle ACB=\\dfrac{1}{2}\\times135^\\circ=135/2^\\circ$。"
+        "explanation": "一格是 $360^\\circ\\div8=45^\\circ$，$\\overset{\\frown}{AB}$ $=135^\\circ$，$\\angle ACB=\\dfrac{1}{2}\\times135^\\circ=\\dfrac{135}{2}^\\circ$。"
       },
       {
         "id": "new-ultimate-等分點：先算一格幾度-29",

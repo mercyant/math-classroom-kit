@@ -2262,16 +2262,16 @@
       {
         "id": "g8-3-1b-q10-2",
         "topic": "長方形面積求長",
-        "stem": "如圖，長方形的面積是 $6x^2-10x$，寬是 $2x$，長是多少？（圖不按比例）",
-        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">2x</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">6x²-10x</text></svg>",
+        "stem": "如圖，長方形的面積是 $6x^2+10x$，寬是 $2x$，長是多少？（圖不按比例）",
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">2x</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">6x²+10x</text></svg>",
         "options": [
-          "$3x-5$",
-          "$3x-10$",
-          "$6x-5$",
-          "$3x+5$"
+          "$3x+5$",
+          "$3x+10$",
+          "$6x+5$",
+          "$3x-5$"
         ],
         "answer": 0,
-        "explanation": "面積＝長×寬：$6x^2-10x=2x(3x-5)$，所以長是 $3x-5$。兩項都要除以 $2x$。"
+        "explanation": "面積＝長×寬：$6x^2+10x=2x(3x+5)$，所以長是 $3x+5$。兩項都要除以 $2x$。"
       },
       {
         "id": "g8-3-1b-q10-3",
@@ -2719,16 +2719,16 @@
       {
         "id": "new-ultimate-長方形面積求長-16",
         "topic": "長方形面積求長",
-        "stem": "如圖，長方形的面積是 $4x^2-12x$，寬是 $4x$，長是多少？（圖不按比例）",
-        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">4x</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">4x²-12x</text></svg>",
+        "stem": "如圖，長方形的面積是 $4x^2+12x$，寬是 $4x$，長是多少？（圖不按比例）",
+        "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">4x</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">4x²+12x</text></svg>",
         "options": [
-          "$x-3$",
-          "$x-12$",
-          "$4x-3$",
-          "$x+3$"
+          "$x+3$",
+          "$x+12$",
+          "$4x+3$",
+          "$x-3$"
         ],
         "answer": 0,
-        "explanation": "面積＝長×寬：$4x^2-12x=4x(x-3)$，所以長是 $x-3$。兩項都要除以 $4x$。"
+        "explanation": "面積＝長×寬：$4x^2+12x=4x(x+3)$，所以長是 $x+3$。兩項都要除以 $4x$。"
       },
       {
         "id": "new-ultimate-長方形面積求長-17",
@@ -3414,7 +3414,7 @@
       {
         "id": "new-ultimate-長方形面積（平方差）求寬-69",
         "topic": "長方形面積（平方差）求寬",
-        "stem": "如圖，長方形的面積是 $x^2-25$，長是 $x+5$，寬是多少？（圖不按比例）",
+        "stem": "如圖，長方形的面積是 $x^2-25$（$x>5$），長是 $x+5$，寬是多少？（圖不按比例）",
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">x+5</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">x²-25</text></svg>",
         "options": [
           "$x-5$",
@@ -3428,7 +3428,7 @@
       {
         "id": "new-ultimate-長方形面積（平方差）求寬-70",
         "topic": "長方形面積（平方差）求寬",
-        "stem": "如圖，長方形的面積是 $x^2-81$，長是 $x+9$，寬是多少？（圖不按比例）",
+        "stem": "如圖，長方形的面積是 $x^2-81$（$x>9$），長是 $x+9$，寬是多少？（圖不按比例）",
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">x+9</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">x²-81</text></svg>",
         "options": [
           "$x-9$",
@@ -3442,7 +3442,7 @@
       {
         "id": "new-ultimate-長方形面積（平方差）求寬-71",
         "topic": "長方形面積（平方差）求寬",
-        "stem": "如圖，長方形的面積是 $x^2-36$，長是 $x+6$，寬是多少？（圖不按比例）",
+        "stem": "如圖，長方形的面積是 $x^2-36$（$x>6$），長是 $x+6$，寬是多少？（圖不按比例）",
         "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 440 230\" width=\"440\" height=\"230\"><rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/><polygon points=\"69.1,184.0 370.9,184.0 370.9,46.0 69.1,46.0\" fill=\"#fbf3c4\" stroke=\"#1b1b1b\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"60.1\" y=\"120.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"end\" fill=\"#1b1b1b\" font-weight=\"600\">?</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"37.0\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"15\" text-anchor=\"middle\" fill=\"#1b1b1b\" font-weight=\"600\">x+6</text><text stroke=\"#ffffff\" stroke-width=\"4\" stroke-linejoin=\"round\" paint-order=\"stroke\" x=\"220.0\" y=\"126.5\" font-family=\"'Noto Sans TC','Microsoft JhengHei',sans-serif\" font-size=\"18\" text-anchor=\"middle\" fill=\"#1b1b1b\">x²-36</text></svg>",
         "options": [
           "$x-6$",
