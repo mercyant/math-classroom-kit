@@ -224,6 +224,8 @@ export interface PvpAction {
   q?: string;
   /** 當下兩隊的人數（突發事件的 80% 門檻用；突發事件中的作答與換隊才有）。 */
   ws?: Record<PvpTeam, number>;
+  /** 突發事件開始前就拿到、事件中才送出的題目（老師 12/11：作答中的題目不要被事件打斷）：照一般招式算。 */
+  pre?: boolean;
 }
 /** 血量固定精度（避免浮點殘值：應歸零時剩 1e-12 不判勝）。大招計量不取整（逐筆取整會停在 99.998% 發不出大招）。 */
 const fix = (x: number) => Math.round(x * 1000) / 1000;
@@ -783,11 +785,12 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     }
     return s;
   }
-  if (s.surge?.cur) {
+  if (s.surge?.cur && !a.pre) {
     // 突發事件中：一般戰鬥暫停（號令不算），只算這一類的作答
     if (!a.op) surgeAnswer(c, s, a);
     return s;
   }
+  // a.pre：事件開始前就拿到的題目，事件中才送出 → 照一般招式算（傷害、護盾、大招能量立刻生效；計時照樣暫停）
   const me = s.side[a.team],
     foe = s.side[other(a.team)];
   const x = stat(s, a.seat, a.team);
@@ -935,6 +938,34 @@ export function pvpAlerts(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): 
   if (pvpFinal(c, s, t) && !s.result) out.unshift({ text: '決戰時刻！最後 60 秒傷害 ×1.5', flash: [], level: 'danger' });
   if (me.low && !s.result) out.push({ text: `背水一戰：大招能量 ×${1 + c.lowGauge / 100}`, flash: ['ultimate'], level: 'warn' });
   return out;
+}
+
+/**
+ * 白話說明（老師 12/11：「學生會搞不懂各種效果是什麼，要邊玩邊顯示」）：依當下戰況挑最相關的一句「為什麼」。
+ * 和 pvpAlerts 不同：警示說「發生了什麼」，這裡說「這個效果是什麼、該怎麼做」。沒有特別狀況就輪流介紹三招（每 12 秒換一句）。
+ */
+export function pvpExplain(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): string {
+  const me = s.side[team],
+    foe = s.side[other(team)];
+  if (s.result) return '';
+  const sec = (ms: number) => Math.max(0, Math.round(ms / 1000));
+  if (s.surge?.cur) return `突發事件：兩隊比答對率，答對率越高補越多血（最多補 ${c.surge?.heal ?? 20}%），贏的一隊還有加碼`;
+  if (foe.ultAt !== null) return `敵方大招要落下了：多補護盾能減少傷害（每 ${sec(c.blockStep)} 秒護盾擋 ${c.blockPer}%），多打普攻能削弱它（每下 −${c.cutPer}%）`;
+  if (me.ultAt !== null) return `我方大招預告中：落下時先打碎對方 ${c.shatter}% 護盾，再打城堡`;
+  if (!me.shield && foe.ult >= 50) return '我方沒有護盾：敵方的普攻和大招都會直接打到城堡，快做理解題補盾';
+  const form = pvpFormation(me, t);
+  const n = form.attack + form.shield + form.ultimate;
+  if (n >= 3 && form.attack / n < 0.2 && foe.shield >= 4000) return '我方普攻太少：對方護盾會一直累積，我們的普攻要先磨掉護盾才打得到城堡';
+  if (foe.shield >= 8000) return `敵方護盾很厚：普攻會先被護盾吃掉；蓄大招，大招會打碎 ${c.shatter}% 護盾`;
+  const tired = PVP_KINDS.find((k) => pvpFatigue(c, me, k, t, me.w) < 0.9);
+  if (tired) return `同一招做太多，${PVP_KIND_NAME[tired]}的威力會變差：換另一招效果比較好`;
+  if (me.low) return `背水一戰：血量低於一半，我方大招能量 ×${1 + c.lowGauge / 100}，多做應用題有機會翻盤`;
+  const basics = [
+    `普攻（記憶題）：直接打對方城堡；對方有護盾時先扣護盾`,
+    `護盾（理解題）：每題存 ${sec(c.shieldMs)} 秒，能完全擋下普攻；大招打來只能擋一部分`,
+    `大招（應用題）：能量滿 100% 預告 ${sec(c.warnMs)} 秒後落下，打碎對方 ${c.shatter}% 護盾再打城堡`,
+  ];
+  return basics[Math.floor(Math.max(0, t) / 12_000) % basics.length];
 }
 
 /**

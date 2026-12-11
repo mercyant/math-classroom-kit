@@ -587,3 +587,21 @@ test('大螢幕「大招打來可擋」先扣碎盾再算，和結算一致（Co
   const old = C({ shatter: 50 });
   assert.equal(P.pvpUltBlockNow(old, 11_000), 10);
 });
+
+test('突發事件（老師 12/11）：事件開始前拿到的題目在事件中送出（pre），照一般招式算，不算事件題', () => {
+  const c = S(3);
+  const at = P.pvpSurgePlan(c, 0);
+  const base = [ans(1000, 1, 'red', 'attack', true, 5), ans(1100, 9, 'blue', 'attack', true, 5)];
+  const before = P.pvpReplay(c, base, at + 1000);
+  assert.ok(before.surge.cur, '事件進行中');
+  // 一般作答（沒有 pre）在事件中不打城堡
+  const plain = P.pvpReplay(c, [...base, ans(at + 1000, 2, 'red', 'shield', true, 5)], at + 1000);
+  assert.equal(plain.side.blue.hp, before.side.blue.hp);
+  // pre：照一般普攻打到對方城堡，不算事件題
+  const carried = P.pvpReplay(c, [...base, ans(at + 1000, 2, 'red', 'shield', true, 5, { pre: true }), ans(at + 1200, 3, 'red', 'attack', true, 5, { pre: true })], at + 1200);
+  assert.ok(carried.side.red.shield > before.side.red.shield, '護盾照一般算');
+  assert.ok(carried.side.blue.hp < before.side.blue.hp, '普攻照一般打城堡');
+  assert.equal(carried.surge.cur.by['2'], undefined, '不算事件題');
+  assert.equal(carried.surge.cur.by['3'], undefined);
+  assert.ok(carried.surge.cur, '事件繼續');
+});

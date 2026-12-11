@@ -914,3 +914,62 @@
 .pvp-surge-prog > .mine {
   outline: 2px solid currentColor;
 }
+
+/* 白話說明（老師 12/11）：學生戰況列下方一句、大螢幕兩隊各一句；固定兩行高，換句時題目不會被推上推下 */
+.pvp-explain {
+  margin: 4px 0 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 216, 74, 0.14);
+  font-size: 13px;
+  line-height: 1.35;
+  min-height: calc(2 * 1.35em + 6px);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pvp-explain.board {
+  font-size: clamp(12px, 1vw, 15px);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff3c4;
+}
+.pvp-surge-tag.carry,
+.pvp-surge-banner.carry {
+  background: #fff3c4;
+  color: #6b4a00;
+}
+
+/* 等待大廳（遊戲區開的魔王戰／紅藍對決，老師 12/11） */
+.raid-lobby-board {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(12px, 2.4vw, 28px);
+  background: linear-gradient(135deg, #1f2a56, #3a2a5c);
+  color: #fff;
+  overflow: auto;
+}
+.raid-lobby-board header h2 { margin: 0; font-size: clamp(22px, 2.6vw, 36px); }
+.raid-lobby-board header p { margin: 4px 0 0; opacity: 0.85; }
+.raid-lobby-board .lobby-body { display: grid; grid-template-columns: auto 1fr; gap: clamp(12px, 2vw, 28px); align-items: start; flex: 1; min-height: 0; }
+.raid-lobby-board .lobby-join { background: #fff; color: #1f2a56; border-radius: 14px; padding: 12px; text-align: center; max-width: 260px; }
+.raid-lobby-board .lobby-join img { display: block; margin: 0 auto; width: min(220px, 22vw); height: auto; }
+.raid-lobby-board .lobby-qr-wait { width: min(220px, 22vw); aspect-ratio: 1; background: #eef; border-radius: 8px; margin: 0 auto; }
+.raid-lobby-board .lobby-join p { margin: 6px 0 0; }
+.raid-lobby-board .lobby-url { font-size: 11px; word-break: break-all; opacity: 0.7; }
+.raid-lobby-board .lobby-who h3 { margin: 0 0 8px; font-size: clamp(18px, 1.8vw, 26px); }
+.raid-lobby-board .lobby-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.raid-lobby-board .lobby-team { border-radius: 12px; padding: 8px 10px; }
+.raid-lobby-board .lobby-team.t-red { background: rgba(229, 72, 46, 0.35); }
+.raid-lobby-board .lobby-team.t-blue { background: rgba(58, 134, 255, 0.35); }
+.raid-lobby-board .lobby-team h3 { font-size: clamp(15px, 1.4vw, 20px); }
+.raid-lobby-board .lobby-team p, .raid-lobby-board .lobby-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.raid-lobby-board .lobby-seat { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px; background: rgba(255, 255, 255, 0.92); color: #1f2a56; font-weight: 700; animation: lobby-pop 0.35s ease-out; }
+.raid-lobby-board .tool-row { justify-content: center; }
+@keyframes lobby-pop { from { transform: scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .raid-lobby-board .lobby-seat { animation: none; } }
+.raid-lobby-wait h2 { color: #c0392b; }

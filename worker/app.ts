@@ -474,7 +474,24 @@ function pvpSeconds(v: unknown): number {
   return seconds;
 }
 /** 開一場紅藍魔王對決（課堂裡的「開戰」與遊戲區共用）：其他活動先收起來，上線的同學依學習紀錄蛇形分隊。 */
-function startPvp(state: State, s: StoredSession, seconds: number, online?: Presence) {
+/** 遊戲區開魔王戰：先開等待大廳（收起其他活動、翻到魔王戰頁），學生都進來了老師再按「開始」。 */
+function openRaidLobby(state: State, s: StoredSession, mode: 'coop' | 'pvp', difficulty: RaidDifficulty, seconds: number) {
+  const session = s.session;
+  endQuiz(s, state);
+  session.quiz = null;
+  session.pkLobby = null;
+  session.activityOpen = false;
+  session.activityDeadline = null;
+  session.practice = null;
+  closeRaid(s, state);
+  closePvp(s);
+  closeDuel(s);
+  closeCross(s);
+  session.raidLobby = { mode, difficulty, seconds, at: Date.now() };
+}
+/** 大廳按「開始」：倒數 5 秒（讓大家看螢幕、選角色）。 */
+const LOBBY_COUNTDOWN_MS = 5000;
+function startPvp(state: State, s: StoredSession, seconds: number, online?: Presence, countdown = PVP_COUNTDOWN_MS, seed?: number) {
   const session = s.session;
   // 上一場選過的角色留著
   const before = s.session.pvp ? s.pvpPlay?.[s.session.pvp.id]?.seats : undefined;
@@ -489,7 +506,8 @@ function startPvp(state: State, s: StoredSession, seconds: number, online?: Pres
   closeCross(s);
   closePvp(s);
   const seats = [...onlineSeats(state, s, online)];
-  const run = newPvpRun(uuid(), seconds, pvpConfig(seconds, {}, crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647), pvpTeams(seats, (n) => seatLevel(state, s, n)), Date.now() + PVP_COUNTDOWN_MS);
+  const run = newPvpRun(uuid(), seconds, pvpConfig(seconds, {}, crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647), pvpTeams(seats, (n) => seatLevel(state, s, n), seed), Date.now() + countdown);
+  session.raidLobby = null;
   session.pvp = run;
   (s.pvpRuns ||= []).push(clone(run));
   pvpPlayOf(s, run).seats = Object.fromEntries(Object.entries(before || {}).flatMap(([seat, x]) => (x.role ? [[seat, { role: x.role, used: {} }]] : [])));
@@ -543,6 +561,7 @@ function interruptions(s: StoredSession, how: { end: boolean; move: boolean; sta
   // 暫停／恢復、個人／紅藍拔河（分隊與勝負規則不同）都算不同的狀態
   const crossName = x.cross?.team ? '十字交乘紅藍拔河' : '十字交乘對戰';
   if (x.cross) add(crossLive || how.start || how.end, crossLive ? (x.cross.pausedAt ? `${crossName}（暫停中）` : crossName) : x.cross.team ? '十字交乘紅藍拔河結果' : '十字交乘結果', [x.cross.id, crossLive, x.cross.pausedAt, x.cross.deadline, x.cross.team]);
+  if (x.raidLobby) add(how.start || how.end, x.raidLobby.mode === 'pvp' ? '紅藍對決等待大廳' : '魔王戰等待大廳', [x.raidLobby.at, x.raidLobby.mode]);
   if (x.raid) add(raidLive || how.start || how.end, raidLive ? '魔王戰' : '上一場魔王戰的結算', [x.raid.id, raidLive]);
   const pvpLive = !!x.pvp && !x.pvp.endedAt && !pvpOver(x.pvp, pvpState(x.pvp, s, now));
   if (x.pvp) add(pvpLive || how.start || how.end, pvpLive ? '紅藍魔王對決' : '上一場紅藍魔王對決的結算', [x.pvp.id, pvpLive]);
@@ -571,6 +590,9 @@ function raidGamePlan(state: State, lessonId: string, classId: string, pvp = fal
   }
   // 同一課、這一場魔王戰還在打：直接進去（不改任何東西）
   // 紅藍魔王對決：同一課、這一場還在打就直接進去
+  // 同一課、同一種模式的等待大廳開著：直接進去
+  const lob = cur.session.raidLobby;
+  if (lob && lob.mode === (pvp ? 'pvp' : 'coop')) return { mode: 'enter', sessionId: cur.session.id, title: cur.session.title, busy: [], token: token('enter', `lobby:${lob.at}`) };
   const pv = cur.session.pvp;
   if (pvp && pv && !pv.endedAt && !pvpOver(pv, pvpState(pv, cur, now))) return { mode: 'enter', sessionId: cur.session.id, title: cur.session.title, busy: [], token: token('enter', pv.id) };
   const r = cur.session.raid;
@@ -655,7 +677,7 @@ function openSession(state: State, lesson: Owned<Lesson>, cl: StoredClass, owner
   return stored;
 }
 /** 開一場魔王戰（課堂裡的「開戰」與遊戲區共用）：其他活動先收起來。 */
-function startRaid(state: State, s: StoredSession, difficulty: RaidDifficulty, seconds: number, online?: Presence) {
+function startRaid(state: State, s: StoredSession, difficulty: RaidDifficulty, seconds: number, online?: Presence, countdown = RAID_COUNTDOWN_MS) {
   const session = s.session;
   const players = Math.max(1, onlineSeats(state, s, online).size);
   endQuiz(s, state);
@@ -673,7 +695,8 @@ function startRaid(state: State, s: StoredSession, difficulty: RaidDifficulty, s
   const prevBest = { ...lessonRaidBest(state, session.classId, session.lessonId) };
   // 困難魔王＋題庫有分析題：有護盾（設定存在這一場的紀錄裡，之後改規則也不影響已開戰的場次）
   const analysisN = raidBank(session.lessonId)!.pools.analysis?.length || 0;
-  const run = { id: uuid(), difficulty, startedAt: Date.now() + RAID_COUNTDOWN_MS, seconds, config: raidConfig(difficulty, players, seconds, analysisN), prevBest };
+  session.raidLobby = null;
+  const run = { id: uuid(), difficulty, startedAt: Date.now() + countdown, seconds, config: raidConfig(difficulty, players, seconds, analysisN), prevBest };
   session.raid = run;
   (s.raidRuns ||= []).push(clone(run));
   // 上一場選過的角色留著，不用再選一次
@@ -1193,6 +1216,11 @@ export function sessionView(state: State, stored: StoredSession, user: User, onl
   if (session.cross) {
     view.cross = crossView(session.cross, stored, user, view.serverNow);
     view.session.cross = clone(view.cross.run);
+  }
+  if (teacher && session.raidLobby) {
+    // 等待大廳：班級代碼（QR）；紅藍對決另給預定分隊（和按「開始」時同一個分法：上線的人依學習紀錄蛇形分隊）
+    const code = state.classes[session.classId]?.classroom.code || '';
+    view.raidLobbyInfo = { code, ...(session.raidLobby.mode === 'pvp' ? { teams: pvpTeams([...onlineSeats(state, stored, online)], (n) => seatLevel(state, stored, n), session.raidLobby.at % 2147483647).teams } : {}) };
   }
   const mapBank = teacher && raidBank(session.lessonId);
   if (mapBank) view.raidMap = { title: mapBank.title, ...(mapBank.section ? { section: mapBank.section } : {}), wins: clone(state.classes[session.classId]?.raidWins?.[session.lessonId] || {}) };
@@ -1995,7 +2023,10 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
       const quiet = { 'X-Classroom-Quiet': '1' };
       if (body.dryRun === true) return json({ plan }, 200, quiet);
       if (body.token !== plan.token) return json({ error: '這個班級的課或活動已經變了，請再確認一次', plan }, 409);
-      if (plan.mode === 'enter') return json(pvp ? { sessionId: plan.sessionId, pvpId: state.sessions[plan.sessionId!].session.pvp!.id } : { sessionId: plan.sessionId, raidId: state.sessions[plan.sessionId!].session.raid!.id }, 200, quiet);
+      if (plan.mode === 'enter') {
+        const es = state.sessions[plan.sessionId!].session;
+        return json(es.raidLobby ? { sessionId: plan.sessionId, lobby: true } : pvp ? { sessionId: plan.sessionId, pvpId: es.pvp!.id } : { sessionId: plan.sessionId, raidId: es.raid!.id }, 200, quiet);
+      }
       const current = plan.sessionId ? state.sessions[plan.sessionId] : undefined;
       let s = plan.mode === 'start' ? current! : undefined;
       if (!s) {
@@ -2008,11 +2039,11 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
       assert(index >= 0, '這一堂課的教材沒有魔王戰頁（開課後才加的），請重新開課', 409);
       if (s.session.slideIndex !== index) moveSlide(s.session, index);
       const before = crossDue(s);
-      if (pvp) startPvp(state, s, seconds, ctx.online?.());
-      else startRaid(state, s, difficulty, seconds, ctx.online?.());
+      // 老師 12/11：「直接選魔王戰，學生來不及加入就直接開始」→ 先開等待大廳，老師按「開始」才倒數開戰
+      openRaidLobby(state, s, pvp ? 'pvp' : 'coop', difficulty, seconds);
       s.session.revision++;
       if (crossDue(s) !== before) await ctx.scheduleCross?.(s.session.id, crossDue(s));
-      return save(pvp ? { sessionId: s.session.id, pvpId: s.session.pvp!.id } : { sessionId: s.session.id, raidId: s.session.raid!.id });
+      return save({ sessionId: s.session.id, lobby: true });
     }
     if (path === '/api/student/session' && method === 'GET') {
       assert(user.role === 'student', '需要學生身分', 403);
@@ -2147,6 +2178,18 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             startRaid(state, s, difficulty, integer(body.seconds ?? 300, 300, 600), ctx.online?.());
             break;
           }
+          case 'raid-lobby-go': {
+            // 等待大廳 →「開始」：用大廳的設定開戰，倒數 5 秒
+            const lobby = session.raidLobby;
+            assert(lobby, '目前沒有等待中的魔王戰', 409);
+            assert(raidBank(session.lessonId), '這一課沒有魔王戰題庫', 409);
+            if (lobby.mode === 'pvp') startPvp(state, s, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS, lobby.at % 2147483647);
+            else startRaid(state, s, lobby.difficulty, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS);
+            break;
+          }
+          case 'raid-lobby-close':
+            session.raidLobby = null;
+            break;
           case 'raid-end': {
             assert(session.raid, '目前沒有魔王戰', 409);
             endRaidRun(s);
@@ -3024,8 +3067,8 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         if (pvp && prev.cur) {
           // 先確認送出的是目前這一題（舊分頁、晚到的送出不能作廢新題）
           assert(typeof body.itemId === 'string' && body.itemId === prev.cur.id, '這一題已經送出了，請拿下一題', 409);
-          // 事件開始前拿的別級題目、或上一次事件中拿的題目（事件已經結算）：不算，要重新選
-          const stale = (sg && prev.cur.level !== CROSS_PVP_LEVEL[sg.kind]) || (prev.cur.sg !== undefined && prev.cur.sg !== sg?.i);
+          // 上一次事件中拿的題目（事件已經結算）：不算，要重新選；事件開始前就拿到的題目照一般招式算（老師 12/11）
+          const stale = prev.cur.sg !== undefined && prev.cur.sg !== sg?.i;
           if (stale) {
             delete prev.cur;
             session.revision++;
@@ -3034,13 +3077,14 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           }
         }
         const level = prev.cur?.level;
+        const carry = !!sg && !!prev.cur && prev.cur.sg === undefined;
         const result = submitCross(run, s, seatNo, body, t);
         if (pvp && pseat && team && level) {
           const kind = CROSS_LEVEL_KIND[level];
           const ws = pvpSize(pvp.b);
-          pvp.play.actions.push({ t: pvp.elapsed, seat: seatNo, team, kind, ok: result.ok, w: ws[team], q: result.itemId, ...(pseat.role ? { role: pseat.role } : {}), ...(sg ? { ws } : {}) });
+          pvp.play.actions.push({ t: pvp.elapsed, seat: seatNo, team, kind, ok: result.ok, w: ws[team], q: result.itemId, ...(pseat.role ? { role: pseat.role } : {}), ...(sg ? { ws } : {}), ...(carry ? { pre: true } : {}) });
           // 答錯鎖 5 秒（L3 3 秒）；突發事件中 2 秒（取代十字交乘原本的冷卻）
-          if (!result.ok) prev.cool = t + (sg && run.pvp!.config.surge ? run.pvp!.config.surge.lock : kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
+          if (!result.ok) prev.cool = t + (sg && !carry && run.pvp!.config.surge ? run.pvp!.config.surge.lock : kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
           result.mine = crossMine(prev, run);
           crossCheckOver(run, s, t);
         }
@@ -3165,15 +3209,17 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         // 送出的是畫面上的那一題嗎（另一個分頁換過題、舊的送出晚到）：不是就不判分、不動題目
         // 送出的一定要是這一次出的題（題目 ID＋出題憑證；同一題重抽時選項順序會重洗）
         assert(seat.cur && seat.cur.id === body.q && pvpTok(seat.cur) === body.tok, '這一題已經換了，請看新的題目', 409);
-        // 事件開始前抽的別類題目、或上一次事件中抽的題目（事件已經結算）：不算，要重新選
-        const stale = seat.cur && ((sg && seat.cur.kind !== sg.kind) || (seat.cur.sg !== undefined && seat.cur.sg !== sg?.i));
+        // 上一次事件中抽的題目（事件已經結算）：不算，要重新選
+        // 事件開始前就拿到的題目（cur.sg 沒有記）：老師 12/11「當下正在做的題目也要算完」→ 照一般招式算，送出後才做事件題
+        const stale = seat.cur && seat.cur.sg !== undefined && seat.cur.sg !== sg?.i;
+        const carry = !!sg && !!seat.cur && seat.cur.sg === undefined;
         if (stale) {
           delete seat.cur;
           session.revision++;
           await store.write(state);
           return json({ error: sg ? `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409, { 'X-Classroom-Changed': '1' });
         }
-        const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg);
+        const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg && !carry, carry);
         syncPvpRun(s);
         session.revision++;
         return save({ ...result, revision: session.revision });
