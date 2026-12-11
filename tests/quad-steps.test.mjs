@@ -142,7 +142,7 @@ function* fills(st) {
 
 const seeds = [1, 7, 2026];
 const items = [];
-for (const focus of Q.QUAD_FOCUS_IDS)
+for (const focus of [...Q.QUAD_FOCUS_IDS, ...Q.QUAD_TYPES.map((t) => [t])])
   for (const seed of seeds) {
     const d = Q.quadDeck(seed, focus);
     for (let i = 0; i < 25; i++) items.push(d.item('L', i), d.item('R', i));
@@ -192,8 +192,8 @@ test('重點：因式分解法只出最佳做法是提公因式／乘法公式�
       }
     }
   }
-  // 舊網址 focus=sqrt 改成配方法／公式解
-  assert.equal(Q.quadDuelSettings(new URLSearchParams('focus=sqrt')).focus, 'formula');
+  // 舊網址 focus=sqrt 改成配方法＋公式解
+  assert.deepEqual(Q.quadDuelSettings(new URLSearchParams('focus=sqrt')).types, ['complete', 'qf']);
 });
 
 test('左右配對：同題型、同一組可行方法與最佳做法、不同題', () => {

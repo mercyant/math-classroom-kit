@@ -370,3 +370,126 @@
     padding: 0 2px;
   }
 }
+
+/* 題型（複選，老師 2026-12-11）：開始設定的按鈕與遊戲卡片的勾選框 */
+.xd-focus-pick.qd-type-pick {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .xd-focus-pick.qd-type-pick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .xd-focus-pick.qd-type-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.xd-panel h3 small {
+  margin-left: 6px;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--muted);
+}
+.qd-types-hint {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--red);
+  font-weight: 800;
+  text-align: center;
+}
+.qd-types-hint:empty {
+  min-height: 0;
+}
+.qd-types {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.qd-types legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.qd-type-box {
+  position: relative;
+  cursor: pointer;
+}
+.qd-type-box input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.qd-type-box:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.fx-picker .qd-type-box.selected {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.fx-picker .qd-type-box.selected .fx-example,
+.fx-picker .qd-type-box.selected .fx-note {
+  color: #dfe4f2;
+}
+.qd-card-open {
+  margin-top: 10px;
+  align-self: stretch;
+  justify-content: center;
+  min-height: 52px;
+}
+.qd-card-open.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.xd-start:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* 複選：選到的打勾、沒選的虛線框（一眼看出是「可以多選」的開關） */
+.qd-type-pick .fx-option .fx-label::before {
+  content: '○ ';
+  font-weight: 700;
+}
+.qd-type-pick .fx-option.selected .fx-label::before {
+  content: '✓ ';
+}
+.qd-type-pick .fx-option:not(.selected) {
+  border-style: dashed;
+  border-color: #b9c1d6;
+}
+.qd-type-pick .katex,
+.qd-type-pick .katex * {
+  color: inherit;
+}
+.xd-focus-pick.qd-type-pick .fx-option {
+  min-height: 84px;
+  font-size: clamp(16px, 2vmin, 22px);
+}
+.qd-card-types .fx-picker {
+  margin-top: 0;
+  align-content: start;
+}
+.qd-card-types .qd-type-box {
+  margin: 0;
+  align-self: stretch;
+}
+/* 窄螢幕（≤1100px）共用樣式會藏起重點標籤；方程式對戰改成小字、可換行的題型摘要（Codex：1024 寬看不到選了哪些題型） */
+@media (max-width: 1100px) {
+  .qd-root .xd-focus-tag {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 16em;
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .qd-root .xd-focus-tag .fx-label {
+    display: none;
+  }
+}
