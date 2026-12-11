@@ -657,7 +657,8 @@ function patchChildren(cur: Node, next: Node) {
     } else {
       const oe = o as Element,
         ne = n as Element;
-      for (const { name } of Array.from(oe.attributes)) if (!ne.hasAttribute(name)) oe.removeAttribute(name);
+      // <details> 的 open 是使用者按出來的狀態（例如結算的「全部成績」）：新內容沒寫 open 時不收起來
+      for (const { name } of Array.from(oe.attributes)) if (!ne.hasAttribute(name) && !(name === 'open' && oe.nodeName === 'DETAILS')) oe.removeAttribute(name);
       for (const { name, value } of Array.from(ne.attributes)) if (oe.getAttribute(name) !== value) oe.setAttribute(name, value);
       patchChildren(o, n);
     }

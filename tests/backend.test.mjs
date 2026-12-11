@@ -70,6 +70,25 @@ async function setup() {
   return {f,lesson,session};
 }
 
+
+/**
+ * 遊戲區開魔王戰（老師 12/11 起先開等待大廳）：測試裡帶 token 送出後直接按「開始」，
+ * 回應補上 raidId／pvpId；大廳倒數 5 秒，往前調 2 秒對齊原本 3 秒的倒數（既有測試的時間推算不變）。
+ * 要測大廳本身時帶 keepLobby:true。
+ */
+async function gameRaid(f,body){
+  const {keepLobby,...b}=body;
+  const r=await f.call('/api/games/raid','POST',b);
+  if(r.status===200&&r.body.lobby&&!keepLobby){
+    const go=await f.call(`/api/sessions/${r.body.sessionId}/control`,'POST',{action:'raid-lobby-go',lobbyAt:f.data.sessions[r.body.sessionId].session.raidLobby.at});
+    assert.equal(go.status,200,'lobby start');
+    const ss=f.data.sessions[r.body.sessionId].session;
+    if(ss.raid){ss.raid.startedAt-=2000;r.body.raidId=ss.raid.id;}
+    if(ss.pvp){ss.pvp.startedAt-=2000;r.body.pvpId=ss.pvp.id;}
+  }
+  return r;
+}
+
 test('student scope, hidden keys, activity gating, deduplication, and snapshot integrity',async()=>{
   const {f,lesson,session}=await setup();
   assert.equal((await f.call('/api/dashboard','GET',null,'student')).status,403);
@@ -2724,7 +2743,7 @@ test('games raid: dry run returns a plan with a token; a changed class or activi
   const active=Object.values(f.data.sessions).find(x=>!x.session.ended).session.id;
   assert((await f.call('/api/games')).body.raids.some(g=>g.lessonId==='g8-2-2d'));
   assert.equal((await f.call('/api/games','GET',null,'student')).status,403);
-  const go=(body)=>f.call('/api/games/raid','POST',{lessonId:'g8-2-2d',classId:'demo-class',...body});
+  const go=(body)=>gameRaid(f,{lessonId:'g8-2-2d',classId:'demo-class',...body});
   // 計畫：要取代正在上的課
   const p1=(await go({dryRun:true})).body.plan;
   assert.equal(p1.mode,'replace');assert.equal(p1.sessionId,active);
@@ -2777,7 +2796,7 @@ test('games raid plan: results shown, a reopened question, the quiz grace period
   const {f}=await setup();
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
-  const go=(body,lessonId='g8-2-2d')=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId='g8-2-2d')=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async()=>(await go({dryRun:true})).body.plan;
   const lesson=f.data.sessions[s.id].lesson;
   const q=lesson.slides.findIndex(x=>x.activity?.type==='single');
@@ -2906,7 +2925,7 @@ test('photos go to R2 when the PHOTOS binding exists; photos saved earlier in th
 
 test('games raid plan, round 7: results on another page, PK buzz-in and danmaku reopened are new rounds; the buzzer does not invalidate PK; naturally expired duel and cross count as results',async()=>{
   const {f}=await setup();
-  const go=(body,lessonId='g8-2-2d')=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId='g8-2-2d')=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId='g8-2-2d')=>(await go({dryRun:true},lessonId)).body.plan;
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
@@ -2992,7 +3011,7 @@ test('R2 round 2: sweep stays inside its own APP_INSTANCE prefix; journaled Dura
 
 test('games raid plan, round 8: a cross duel paused when the plan was made and resumed since is a new state (both modes); PK buzz-in opened and closed again keeps the same pairing plan',async()=>{
   const {f}=await setup();
-  const go=(body,lessonId='g8-2-2d')=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId='g8-2-2d')=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId='g8-2-2d')=>(await go({dryRun:true},lessonId)).body.plan;
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
@@ -3117,7 +3136,7 @@ test('restore: photo answers come back as "photo not restored" and the restored 
 
 test('games raid plan, round 9: switching a cross duel to tug-of-war is a new state (both modes); a crossPage slide cannot also carry an activity',async()=>{
   const {f}=await setup();
-  const go=(body,lessonId='g8-2-2d')=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId='g8-2-2d')=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId='g8-2-2d')=>(await go({dryRun:true},lessonId)).body.plan;
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
@@ -3286,7 +3305,7 @@ test('restore keeps per-item verdicts of photo numeric answers and review flags;
 
 test('games raid plan, round 10: replacing a lesson counts a PK pairing even while buzz-in is closed; the old token fails and PK can still start',async()=>{
   const {f}=await setup();
-  const go=(body,lessonId)=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId)=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId)=>(await go({dryRun:true},lessonId)).body.plan;
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
@@ -3302,7 +3321,7 @@ test('games raid plan, round 10: replacing a lesson counts a PK pairing even whi
 
 test('games raid plan, round 11: replacing a lesson counts results students are reviewing (shown IRS results, an ended quiz, an ended cross duel)',async()=>{
   const {f}=await setup();
-  const go=(body,lessonId)=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId)=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId)=>(await go({dryRun:true},lessonId)).body.plan;
   const s=(await f.call('/api/sessions','POST',{lessonId:'g8-2-2d',classId:'demo-class'})).body.session;
   const ctl=(body)=>f.call(`/api/sessions/${s.id}/control`,'POST',body);
@@ -3362,7 +3381,7 @@ test('games raid plan, round 12: grades released on the current page count for b
   const answer=(await f.call(`/api/sessions/${session.id}/answers`,'POST',{submissionId:'rel-1',activityId:'error-canvas',value:{text:'(2x+3)^2=4x^2+12x+9'}},'student')).body.answer;
   await f.call(`/api/sessions/${session.id}/control`,'POST',{action:'activity',value:false});
   await f.call(`/api/sessions/${session.id}/grades/${answer.id}`,'PUT',{verdict:true});
-  const go=(body,lessonId)=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId)=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId)=>(await go({dryRun:true},lessonId)).body.plan;
   const lid=f.data.sessions[session.id].session.lessonId;
   const other=lid==='g9-1-4c'?'g8-2-2d':'g9-1-4c';
@@ -3432,7 +3451,7 @@ test('games raid plan, round 13: withdrawing and re-releasing one answer from it
   await f.call(`/api/sessions/${session.id}/control`,'POST',{action:'activity',value:false});
   const put=(body)=>f.call(`/api/sessions/${session.id}/grades/${answer.id}`,'PUT',body);
   assert.equal((await put({verdict:true,released:true,feedback:'第一次'})).status,200);
-  const go=(body,lessonId)=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId)=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId)=>(await go({dryRun:true},lessonId)).body.plan;
   const lid=f.data.sessions[session.id].session.lessonId;
   const other=lid==='g9-1-4c'?'g8-2-2d':'g9-1-4c';
@@ -3481,7 +3500,7 @@ test('games raid plan, round 14: editing an already released grade (judge again,
   await f.call(`/api/sessions/${session.id}/control`,'POST',{action:'activity',value:false});
   const put=(body)=>f.call(`/api/sessions/${session.id}/grades/${answer.id}`,'PUT',body);
   assert.equal((await put({verdict:true,released:true,feedback:'v1'})).status,200);
-  const go=(body,lessonId)=>f.call('/api/games/raid','POST',{lessonId,classId:'demo-class',...body});
+  const go=(body,lessonId)=>gameRaid(f,{lessonId,classId:'demo-class',...body});
   const plan=async(lessonId)=>(await go({dryRun:true},lessonId)).body.plan;
   const lid=f.data.sessions[session.id].session.lessonId;
   const other=lid==='g9-1-4c'?'g8-2-2d':'g9-1-4c';

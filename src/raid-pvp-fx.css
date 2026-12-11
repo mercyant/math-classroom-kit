@@ -1,0 +1,705 @@
+/* 紅藍魔王對決：大螢幕的攻擊動畫（src/raid-pvp-fx.ts）。紅隊火焰系、藍隊冰霜系；只用 .pvp-fx* 與 .pvp-board.final。 */
+.pvp-fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.pvp-fx-layer:empty {
+  display: block;
+}
+.pvp-fx {
+  position: absolute;
+  pointer-events: none;
+}
+/* 有延遲的效果（加碼、碎片）在開始前先不顯示 */
+.pvp-fx:not(.pvp-fx-keep) {
+  animation-fill-mode: both;
+}
+.pvp-fx i,
+.pvp-fx span,
+.pvp-fx b,
+.pvp-fx em {
+  pointer-events: none;
+}
+
+/* ───────── 決戰時刻：整個大螢幕紅框脈動 ───────── */
+.pvp-board.final {
+  animation: pvp-fx-final-border 1.1s ease-in-out infinite alternate;
+}
+@keyframes pvp-fx-final-border {
+  from {
+    box-shadow: inset 0 0 0 4px #ff3b30, inset 0 0 18px 4px rgba(255, 59, 48, 0.35);
+  }
+  to {
+    box-shadow: inset 0 0 0 8px #ff6b3d, inset 0 0 60px 14px rgba(255, 40, 30, 0.55);
+  }
+}
+
+/* ───────── 普攻：飛行的火焰彈／冰晶 ───────── */
+.pvp-fx-proj {
+  left: 0;
+  top: 0;
+  width: clamp(46px, 4.6vw, 84px);
+  height: clamp(12px, 1.2vw, 22px);
+  margin: calc(clamp(12px, 1.2vw, 22px) / -2) 0 0 calc(clamp(46px, 4.6vw, 84px) * -0.85);
+  transform-origin: 85% 50%;
+  border-radius: 999px;
+  animation: pvp-fx-fly 560ms cubic-bezier(0.45, 0.05, 0.7, 0.9) forwards;
+  will-change: transform;
+}
+.pvp-fx-proj.fire {
+  background: linear-gradient(90deg, rgba(255, 90, 0, 0), rgba(255, 110, 20, 0.7) 55%, #ffd36b 92%);
+  filter: drop-shadow(0 0 8px #ff7a1a);
+}
+.pvp-fx-proj.ice {
+  background: linear-gradient(90deg, rgba(120, 220, 255, 0), rgba(140, 220, 255, 0.65) 55%, #e9fbff 92%);
+  filter: drop-shadow(0 0 8px #7fdcff);
+}
+.pvp-fx-proj b {
+  position: absolute;
+  right: -10%;
+  top: 50%;
+  width: 46%;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+}
+.pvp-fx-proj.fire b {
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 50%, #fffbe0 0 22%, #ffd36b 40%, #ff6b00 70%, rgba(255, 60, 0, 0) 72%);
+}
+.pvp-fx-proj.ice b {
+  clip-path: polygon(100% 50%, 45% 8%, 0 50%, 45% 92%);
+  background: linear-gradient(135deg, #ffffff, #9ff3ff 50%, #2f80ed);
+}
+@keyframes pvp-fx-fly {
+  0% {
+    transform: translate(var(--x0), var(--y0)) rotate(var(--r0)) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(var(--xm), var(--ym)) rotate(var(--rm)) scale(1);
+  }
+  100% {
+    transform: translate(var(--x1), var(--y1)) rotate(var(--r1)) scale(1.1);
+    opacity: 1;
+  }
+}
+
+/* ───────── 命中：小爆炸＋火花 ───────── */
+.pvp-fx-hit {
+  border-radius: 50%;
+  animation: pvp-fx-pop 520ms ease-out forwards;
+}
+.pvp-fx-hit.fire {
+  background: radial-gradient(circle, #fff3c4 0 18%, #ffb020 38%, rgba(255, 80, 0, 0.6) 58%, rgba(255, 60, 0, 0) 70%);
+}
+.pvp-fx-hit.ice {
+  background: radial-gradient(circle, #ffffff 0 18%, #bdf3ff 38%, rgba(80, 180, 255, 0.55) 58%, rgba(80, 180, 255, 0) 70%);
+}
+.pvp-fx-hit.big {
+  animation-duration: 700ms;
+}
+.pvp-fx-hit i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 22%;
+  margin-left: -2px;
+  border-radius: 2px;
+  transform-origin: 50% 0;
+  transform: rotate(var(--a)) translateY(0);
+  animation: pvp-fx-spark 480ms ease-out forwards;
+}
+.pvp-fx-hit.fire i,
+.pvp-fx-ult.fire i,
+.pvp-fx-bonus i {
+  background: linear-gradient(#fff3c4, #ff7a1a);
+}
+.pvp-fx-hit.ice i,
+.pvp-fx-ult.ice i {
+  background: linear-gradient(#ffffff, #6fd3ff);
+}
+@keyframes pvp-fx-pop {
+  0% {
+    transform: scale(0.25);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-spark {
+  to {
+    transform: rotate(var(--a)) translateY(90%);
+    opacity: 0;
+  }
+}
+
+/* ───────── 護盾罩：擋下（白藍閃）、存護盾（亮起擴散） ───────── */
+.pvp-fx-dome {
+  border-radius: 50% 50% 8px 8px;
+  animation: pvp-fx-dome 600ms ease-out forwards;
+}
+.pvp-fx-dome.pvp-fx-block {
+  border: 3px solid #ffffff;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.55), rgba(140, 220, 255, 0.3) 60%, rgba(140, 220, 255, 0) 80%);
+  box-shadow: 0 0 24px 6px rgba(170, 230, 255, 0.9), inset 0 0 30px rgba(200, 240, 255, 0.8);
+}
+.pvp-fx-dome.pvp-fx-shield,
+.pvp-fx-shield {
+  border-radius: 50% 50% 8px 8px;
+  border: 3px solid rgba(190, 240, 255, 0.95);
+  background: radial-gradient(ellipse at 50% 85%, rgba(120, 210, 255, 0.05), rgba(120, 210, 255, 0.45));
+  box-shadow: 0 0 30px 8px rgba(110, 200, 255, 0.75);
+  animation: pvp-fx-shield 850ms ease-out forwards;
+}
+.pvp-fx-dome i,
+.pvp-fx-shield i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  animation: pvp-fx-ripple 700ms ease-out forwards;
+}
+@keyframes pvp-fx-dome {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-shield {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-ripple {
+  to {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+/* ───────── 大招預告：城堡光環＋大倒數（數字放在城堡上方，不蓋血量條） ───────── */
+.pvp-fx-warn .aura {
+  position: absolute;
+  inset: -4% -2%;
+  border-radius: 40%;
+  mix-blend-mode: screen;
+  animation: pvp-fx-aura 0.8s ease-in-out infinite alternate;
+}
+.pvp-fx-warn.fire .aura {
+  background: radial-gradient(ellipse at 50% 70%, rgba(255, 140, 0, 0.55), rgba(255, 60, 0, 0.25) 55%, rgba(255, 60, 0, 0) 75%);
+}
+.pvp-fx-warn.ice .aura {
+  background: radial-gradient(ellipse at 50% 70%, rgba(140, 230, 255, 0.55), rgba(60, 140, 255, 0.25) 55%, rgba(60, 140, 255, 0) 75%);
+}
+.pvp-fx-warn .ring {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 70%;
+  aspect-ratio: 1;
+  max-height: 90%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  animation: pvp-fx-spin 2.4s linear infinite;
+}
+.pvp-fx-warn.fire .ring {
+  background: conic-gradient(from 0deg, rgba(255, 180, 0, 0), rgba(255, 120, 0, 0.8), rgba(255, 180, 0, 0) 30%, rgba(255, 90, 0, 0.7) 55%, rgba(255, 180, 0, 0) 80%);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%, #000 68%, transparent 70%);
+  mask: radial-gradient(circle, transparent 58%, #000 60%, #000 68%, transparent 70%);
+}
+.pvp-fx-warn.ice .ring {
+  background: conic-gradient(from 0deg, rgba(160, 240, 255, 0), rgba(160, 240, 255, 0.85), rgba(160, 240, 255, 0) 30%, rgba(90, 160, 255, 0.7) 55%, rgba(160, 240, 255, 0) 80%);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%, #000 68%, transparent 70%);
+  mask: radial-gradient(circle, transparent 58%, #000 60%, #000 68%, transparent 70%);
+}
+.pvp-fx-count {
+  position: absolute;
+  left: 50%;
+  top: 2%;
+  transform: translateX(-50%);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  -webkit-text-stroke: 2px rgba(0, 0, 0, 0.55);
+  animation: pvp-fx-tick 1s ease-out infinite;
+}
+.pvp-fx-warn.fire .pvp-fx-count {
+  text-shadow: 0 0 14px #ff6b00, 0 0 30px #ff3b00;
+}
+.pvp-fx-warn.ice .pvp-fx-count {
+  text-shadow: 0 0 14px #5fd0ff, 0 0 30px #2f80ed;
+}
+@keyframes pvp-fx-aura {
+  from {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+@keyframes pvp-fx-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+@keyframes pvp-fx-tick {
+  0% {
+    transform: translateX(-50%) scale(1.25);
+  }
+  40%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+/* ───────── 大招落下：紅隊隕石、藍隊冰刺暴風雪 ───────── */
+.pvp-fx-ult {
+  overflow: visible;
+  animation: pvp-fx-life 1400ms linear forwards;
+}
+@keyframes pvp-fx-life {
+  to {
+    opacity: 1;
+  }
+}
+.pvp-fx-ult .meteor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  max-height: 60%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 60%, #fff3c4 0 15%, #ffb020 35%, #e5484d 60%, rgba(120, 20, 10, 0) 72%);
+  box-shadow: 0 0 40px 14px rgba(255, 110, 0, 0.7);
+  animation: pvp-fx-meteor 520ms cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+.pvp-fx-ult .meteor::after {
+  content: '';
+  position: absolute;
+  right: 55%;
+  bottom: 55%;
+  width: 170%;
+  height: 40%;
+  border-radius: 999px;
+  transform-origin: 100% 100%;
+  transform: rotate(40deg);
+  background: linear-gradient(90deg, rgba(255, 90, 0, 0), rgba(255, 150, 0, 0.8));
+}
+.pvp-fx-ult .boom {
+  position: absolute;
+  inset: -10%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0 12%, #ffb020 30%, rgba(229, 72, 77, 0.75) 52%, rgba(229, 72, 77, 0) 70%);
+  opacity: 0;
+  animation: pvp-fx-boom 800ms ease-out 480ms forwards;
+}
+.pvp-fx-ult.fire i {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 6px;
+  height: 26%;
+  margin-left: -3px;
+  border-radius: 3px;
+  transform-origin: 50% 0;
+  transform: rotate(var(--a));
+  opacity: 0;
+  animation: pvp-fx-spark-big 700ms ease-out 500ms forwards;
+}
+@keyframes pvp-fx-meteor {
+  0% {
+    transform: translate(-260%, -320%) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes pvp-fx-boom {
+  0% {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-spark-big {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(120%);
+    opacity: 0;
+  }
+}
+.pvp-fx-ult .frost {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 80%, rgba(230, 250, 255, 0.75), rgba(140, 210, 255, 0.35) 55%, rgba(140, 210, 255, 0) 80%);
+  animation: pvp-fx-frost 1400ms ease-out forwards;
+}
+.pvp-fx-ult .spike {
+  position: absolute;
+  /* 從城堡圖中段竄起，不蓋到底下的英雄名稱與人數 */
+  bottom: 22%;
+  width: 14%;
+  height: 62%;
+  opacity: 0.92;
+  margin-left: -7%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, #ffffff, #9ff3ff 40%, #2f80ed);
+  filter: drop-shadow(0 0 8px #9ff3ff);
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  animation: pvp-fx-spike 1100ms cubic-bezier(0.2, 1.4, 0.4, 1) var(--d) forwards;
+}
+.pvp-fx-ult em {
+  position: absolute;
+  top: -10%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px #bdf3ff;
+  opacity: 0;
+  animation: pvp-fx-snow 900ms linear var(--d) forwards;
+}
+@keyframes pvp-fx-frost {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-spike {
+  0% {
+    transform: scaleY(0);
+    opacity: 1;
+  }
+  35% {
+    transform: scaleY(var(--s));
+    opacity: 1;
+  }
+  80% {
+    transform: scaleY(var(--s));
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(var(--s));
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-snow {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-60px, 260px);
+    opacity: 0;
+  }
+}
+
+/* ───────── 護盾被打碎：碎片四散 ───────── */
+.pvp-fx-shatter {
+  animation: pvp-fx-life 1100ms linear forwards;
+}
+.pvp-fx-shatter i {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 14%;
+  height: 18%;
+  clip-path: polygon(50% 0, 100% 40%, 70% 100%, 0 70%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(140, 220, 255, 0.8));
+  filter: drop-shadow(0 0 6px #aee8ff);
+  animation: pvp-fx-shard 1000ms cubic-bezier(0.2, 0.7, 0.4, 1) both;
+  animation-delay: inherit;
+}
+@keyframes pvp-fx-shard {
+  0% {
+    transform: translate(-50%, -50%) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 40px)) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+/* ───────── 突發事件開始／決戰時刻：全畫面漩渦＋橫幅（1.6 秒就淡出） ───────── */
+.pvp-fx-banner {
+  overflow: hidden;
+  animation: pvp-fx-life 1700ms linear forwards;
+}
+.pvp-fx-banner .swirl {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  border-radius: 50%;
+  opacity: 0;
+  animation: pvp-fx-swirl 1600ms ease-out forwards;
+}
+.pvp-fx-surge .swirl {
+  background: repeating-conic-gradient(from 0deg, rgba(150, 90, 255, 0.5) 0 12deg, rgba(60, 200, 255, 0.15) 12deg 30deg);
+}
+.pvp-fx-final .swirl {
+  background: radial-gradient(circle, rgba(255, 60, 40, 0.45), rgba(255, 60, 40, 0) 45%);
+}
+.pvp-fx-banner b {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  white-space: nowrap;
+  font-size: clamp(36px, 5.4vw, 92px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  padding: 8px 32px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, rgba(20, 8, 40, 0.65), rgba(20, 8, 40, 0) 75%);
+  animation: pvp-fx-banner 1600ms cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+.pvp-fx-surge b {
+  text-shadow: 0 0 18px #9b6bff, 0 0 36px #3cc8ff;
+}
+.pvp-fx-final b {
+  text-shadow: 0 0 18px #ff3b30, 0 0 36px #ffb020;
+}
+@keyframes pvp-fx-swirl {
+  0% {
+    transform: rotate(0) scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: rotate(240deg) scale(1);
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-banner {
+  0% {
+    transform: translate(-50%, -50%) scale(2.2);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* ───────── 突發事件結算：兩隊綠色補血、贏的一隊金色加碼 ───────── */
+.pvp-fx-heal {
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(80, 230, 120, 0.55), rgba(80, 230, 120, 0) 70%);
+  animation: pvp-fx-heal 1600ms ease-out forwards;
+}
+.pvp-fx-heal i {
+  position: absolute;
+  bottom: 8%;
+  font-style: normal;
+  font-weight: 900;
+  font-size: clamp(16px, 1.8vw, 30px);
+  color: #b8ffc8;
+  text-shadow: 0 0 10px #2ecc71;
+  opacity: 0;
+  animation: pvp-fx-rise 1200ms ease-out var(--d) forwards;
+}
+@keyframes pvp-fx-heal {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pvp-fx-rise {
+  0% {
+    transform: translateY(0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-160%) scale(1.1);
+    opacity: 0;
+  }
+}
+.pvp-fx-bonus {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 120, 0.55), rgba(255, 200, 0, 0) 60%);
+  opacity: 0;
+  animation: pvp-fx-pop 1100ms ease-out forwards;
+}
+.pvp-fx-bonus i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 24%;
+  margin-left: -2.5px;
+  border-radius: 3px;
+  transform-origin: 50% 0;
+  transform: rotate(var(--a));
+  animation: pvp-fx-spark 900ms ease-out forwards;
+  animation-delay: inherit;
+}
+
+/* ───────── 背水一戰：城堡底部持續的火星（紅）／霜雪（藍） ───────── */
+.pvp-fx-low .glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 45%;
+  border-radius: 0 0 14px 14px;
+  mix-blend-mode: screen;
+  animation: pvp-fx-aura 1.2s ease-in-out infinite alternate;
+}
+.pvp-fx-low.fire .glow {
+  background: linear-gradient(0deg, rgba(255, 90, 0, 0.45), rgba(255, 90, 0, 0));
+}
+.pvp-fx-low.ice .glow {
+  background: linear-gradient(0deg, rgba(120, 210, 255, 0.45), rgba(120, 210, 255, 0));
+}
+.pvp-fx-low i {
+  position: absolute;
+  bottom: 4%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: pvp-fx-ember 1.8s ease-out var(--d) infinite;
+}
+.pvp-fx-low.fire i {
+  background: #ffb020;
+  box-shadow: 0 0 8px 2px #ff5a00;
+}
+.pvp-fx-low.ice i {
+  background: #ffffff;
+  box-shadow: 0 0 8px 2px #7fdcff;
+}
+@keyframes pvp-fx-ember {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x), -120px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* ───────── 減少動態：不飛行、不旋轉，只閃一下 ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .pvp-castle.hit,
+  .pvp-castle.tap {
+    animation: none;
+  }
+  .pvp-board.final {
+    animation: none;
+    box-shadow: inset 0 0 0 6px #ff3b30;
+  }
+  .pvp-fx:not(.pvp-fx-keep) {
+    animation: pvp-fx-flash 450ms ease-out forwards !important;
+    animation-delay: 0ms !important;
+  }
+  .pvp-fx *,
+  .pvp-fx-keep * {
+    animation: none !important;
+  }
+  .pvp-fx-ult .meteor,
+  .pvp-fx-ult em,
+  .pvp-fx-shatter i,
+  .pvp-fx-banner .swirl,
+  .pvp-fx-low i,
+  .pvp-fx-warn .ring {
+    display: none;
+  }
+  .pvp-fx-ult .boom,
+  .pvp-fx-ult .spike {
+    opacity: 1;
+    transform: none;
+  }
+  .pvp-fx-banner b {
+    transform: translate(-50%, -50%);
+  }
+  .pvp-fx-hit i,
+  .pvp-fx-bonus i {
+    display: none;
+  }
+  .pvp-fx-heal i {
+    opacity: 1;
+  }
+}
+@keyframes pvp-fx-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

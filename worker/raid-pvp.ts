@@ -57,8 +57,11 @@ function shuffle<T>(list: T[]): T[] {
  * 分隊：依程度由高到低蛇形排（紅、藍、藍、紅、紅、藍…），兩隊程度平均（和步驟格鬥 duelTeams 同一個做法）。
  * 回傳分隊與隊長輪替的名單（每隊照蛇形的順序：程度好的先當隊長）。
  */
-export function pvpTeams(seats: number[], level: (seat: number) => number): Pick<PvpRun, 'teams' | 'roster'> {
-  const sorted = shuffle(seats).sort((a, b) => level(b) - level(a));
+/** seed：等待大廳用（同一批人、同一個種子 → 大螢幕預告的分隊和按「開始」後一樣，不會每次更新都換）。 */
+export function pvpTeams(seats: number[], level: (seat: number) => number, seed?: number): Pick<PvpRun, 'teams' | 'roster'> {
+  const mix = (n: number) => Math.imul((n + 1) ^ (seed! | 0), 2654435761) >>> 0;
+  const base = seed === undefined ? shuffle(seats) : [...seats].sort((a, b) => mix(a) - mix(b) || a - b);
+  const sorted = base.sort((a, b) => level(b) - level(a));
   const teams: Record<string, PvpTeam> = {};
   const roster: Record<PvpTeam, number[]> = { red: [], blue: [] };
   sorted.forEach((seat, i) => {
@@ -196,7 +199,7 @@ export function pvpQuestion(bank: RaidBank, seat: PvpSeat) {
   return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options, tok: pvpTok(seat.cur), ...(seat.cur.sg !== undefined ? { sg: seat.cur.sg } : {}) };
 }
 /** 作答：判斷對錯，記下動作；答錯鎖 5 秒（應用題 3 秒）。 */
-export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number, surge = false) {
+export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number, surge = false, pre = false) {
   const play = pvpPlayOf(store, run);
   const seat = (play.seats[String(seatNo)] ||= { used: {} });
   const cur = seat.cur;
@@ -209,7 +212,7 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
   const t = Math.max(0, pvpElapsed(run, now));
   const ws = pvpSize(run);
   // 突發事件中另外記兩隊人數（80% 門檻用：有人中途加入時，另一隊的作答也會更新人數）
-  play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: ws[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}), ...(surge ? { ws } : {}) });
+  play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: ws[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}), ...(surge || pre ? { ws } : {}), ...(pre ? { pre: true } : {}) });
   seat.lastTok = pvpTok(cur);
   delete seat.cur;
   // 答錯鎖 5 秒（應用題 3 秒）；突發事件中只鎖 2 秒
@@ -353,7 +356,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
             const g = record(c.surge);
             assert(Array.isArray(g.pct) && g.pct.length >= 1 && g.pct.length <= 5, '紅藍魔王對決設定不正確');
             return {
-              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}), ...(g.maxBy !== undefined ? { maxBy: (() => { const m = record(g.maxBy); return Object.fromEntries(PVP_KINDS.map((k) => [k, integer(m[k], 1000, 600_000)])); })() } : {}) },
+              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}), ...(g.pause === 1 ? { pause: 1 as const } : {}), ...(g.maxBy !== undefined ? { maxBy: (() => { const m = record(g.maxBy); return Object.fromEntries(PVP_KINDS.map((k) => [k, integer(m[k], 1000, 600_000)])); })() } : {}) },
               seed: integer(c.seed ?? 1, 0, 2147483647),
             };
           })()
@@ -408,6 +411,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
         ...(typeof a.q === 'string' && /^[\w-]{1,80}$/.test(a.q) ? { q: a.q } : {}),
         ...(PVP_ROLES.includes(a.role as PvpRole) ? { role: a.role as PvpRole } : {}),
         ...(a.ws !== undefined ? { ws: (() => { const w = record(a.ws); return { red: integer(w.red, 0, 200), blue: integer(w.blue, 0, 200) }; })() } : {}),
+        ...(a.pre === true && !a.op ? { pre: true } : {}),
       };
     });
     const seatsOut: Record<string, PvpSeat> = {};

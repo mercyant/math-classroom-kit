@@ -111,10 +111,24 @@ test('games area: picking a unit and class starts the raid at once; asks before 
   const v = await (await tp.request.get(`/api/sessions/${id}`)).json();
   expect(v.session.lessonId).toBe('g9-1-4c');
   expect(v.lesson.slides[v.session.slideIndex].raidPage).toBe(true);
-  // 已經開戰（不用再按一次）
-  expect(v.session.raid?.id).toBeTruthy();
-  expect(v.session.raid.difficulty).toBe('easy');
+  // 老師 12/11：先開等待大廳（大螢幕 QR、已加入人數），學生進來後老師按「開始」才倒數 5 秒開戰
+  expect(v.session.raid ?? null).toBeNull();
+  expect(v.session.raidLobby.mode).toBe('coop');
+  await expect(tp.getByTestId('raid-lobby-board')).toBeVisible();
+  await expect(tp.getByTestId('lobby-qr')).toBeVisible();
+  await expect(tp.getByTestId('lobby-code')).not.toBeEmpty();
+  const early = await studentPage(browser, 6);
+  await expect(early.getByTestId('raid-lobby-wait')).toBeVisible();
+  await expect(tp.getByTestId('lobby-count')).not.toHaveText('0');
+  await tp.screenshot({ path: test.info().outputPath('raid-lobby.png') });
+  await tp.getByTestId('lobby-go').click();
   await expect(tp.getByTestId('raid-board')).toBeVisible();
+  const started = await (await tp.request.get(`/api/sessions/${id}`)).json();
+  expect(started.session.raid?.id).toBeTruthy();
+  expect(started.session.raid.difficulty).toBe('easy');
+  expect(started.session.raidLobby ?? null).toBeNull();
+  v.session.raid = started.session.raid;
+  await expect(early.getByTestId('raid-card')).toBeVisible();
   // 被取代的那一堂：課堂結束，對戰也記上結束時間
   const old = await (await tp.request.get(`/api/sessions/${other}`)).json();
   expect(old.session.ended).toBe(true);
@@ -153,7 +167,7 @@ test('games area: picking a unit and class starts the raid at once; asks before 
   await tp.getByTestId('game-raid-confirm').click();
   await expect(tp).toHaveURL(new RegExp(`/session/${b}`));
   const after = await (await tp.request.get(`/api/sessions/${b}`)).json();
-  expect(after.session.raid?.id).toBeTruthy();
+  expect(after.session.raidLobby?.mode).toBe('coop');
 });
 
 test('cross battle page: panel opens with the page focus, the teacher pick survives a redraw, students wait and then get items of the picked focus', async ({ browser }) => {
