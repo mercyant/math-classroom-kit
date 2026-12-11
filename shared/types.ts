@@ -2,6 +2,7 @@ import type { RaidConfig, RaidDifficulty, RaidKind, RaidRole, RaidSeatStats, Rai
 import type { DuelSeatStats, DuelState, DuelTeam, DuelTok } from './duel';
 import type { CrossCard, CrossJudge, CrossLevel, Trinomial } from './cross';
 import type { CrossFocusId } from './game-focus';
+import type { PvpConfig, PvpKind, PvpRankRow, PvpRole, PvpState, PvpTeam, PvpBoard, PvpSeatStats } from './raid-pvp';
 export type Role = 'teacher' | 'student';
 export interface User {
   id: string;
@@ -375,6 +376,68 @@ export interface RaidView {
   /** 結束後：老師拿到全班，學生只拿到自己的。 */
   results?: RaidResult[];
 }
+/**
+ * 紅藍魔王對決（2026-12-11）：全班分兩隊互打城堡，題目用這一課的魔王戰題庫（記憶＝普攻、理解＝護盾、應用＝大招）。
+ * 和合作魔王戰分開存（Session.pvp），原本的魔王戰不受影響。
+ */
+export interface PvpRun {
+  id: string;
+  /** 開戰時間（建立後 3 秒倒數）。 */
+  startedAt: number;
+  seconds: number;
+  endedAt?: number;
+  config: PvpConfig;
+  /** 座號 → 隊伍（依學習紀錄答對率蛇形分隊，老師可以手動調）。 */
+  teams: Record<string, PvpTeam>;
+  /** 隊長輪替的名單順序（分隊時的順序，之後加入的排在後面）與老師按「換下一位隊長」的次數。 */
+  roster: Record<PvpTeam, number[]>;
+  shift: Record<PvpTeam, number>;
+  /** 隊長署名（最多 8 個字；顯示在大螢幕隊名下方）。 */
+  sign: Partial<Record<PvpTeam, string>>;
+}
+export interface PvpSeat {
+  role?: PvpRole;
+  /** 開戰後最後一次換角色的時間（20 秒冷卻）。 */
+  roleAt?: number;
+  /** 目前這一題；sg＝在第幾次突發事件中抽的（事件結束後就不算，要重新抽）。 */
+  cur?: { kind: PvpKind; id: string; order: number[]; at: number; sg?: number; tok?: number };
+  /** 出題序號（每次出新題加 1；作答時的出題憑證，答完清掉 cur 也不重來）。 */
+  seq?: number;
+  lockUntil?: number;
+  used: Partial<Record<PvpKind, string[]>>;
+}
+export interface PvpResult {
+  seat: number;
+  team: PvpTeam;
+  score: number;
+  stats: PvpSeatStats;
+  correct: number;
+}
+export interface PvpView {
+  run: PvpRun;
+  title: string;
+  /** 伺服器時間的戰況；學生端的 stats 只有自己的。 */
+  state: PvpState;
+  /** 每個座號的角色（大螢幕城堡上的角色、排行榜的圖示）。 */
+  roles: Record<string, PvpRole>;
+  /** 各隊人數、現任隊長與下一次輪替時間。 */
+  size: Record<PvpTeam, number>;
+  captain: Record<PvpTeam, number | null>;
+  captainNext: number;
+  /** 三種角色的排行榜（兩隊合排，每榜前 5）。 */
+  ranks: Record<PvpBoard, PvpRankRow[]>;
+  mine?: {
+    team: PvpTeam;
+    role?: PvpRole;
+    roleAt?: number;
+    captain: boolean;
+    /** tok：這一次出題的憑證（作答時帶回，對不上就不判分）；sg：在第幾次突發事件中抽的（事件結算後這題不算）。 */
+    question?: { kind: PvpKind; id: string; topic: string; stem: string; figure?: string; options: string[]; tok?: number; sg?: number };
+    lockUntil?: number;
+  };
+  /** 結束後：老師拿到全班，學生只拿到自己的。 */
+  results?: PvpResult[];
+}
 /** 抽好的一份卷子：每個題位抽到第幾題，以及選項的顯示順序（order[顯示位置]＝原始選項）。 */
 export interface QuizPaper {
   picks: { variant: number; order: number[] }[];
@@ -599,6 +662,8 @@ export interface Session {
   raid?: RaidRun | null;
   /** 目前（或剛結束）的步驟格鬥。 */
   duel?: DuelRun | null;
+  /** 目前（或剛結束）的紅藍魔王對決。 */
+  pvp?: PvpRun | null;
   /** 目前（或剛結束）的十字交乘對戰（只有設定與分隊，題目與答案只在伺服器）。 */
   cross?: CrossRun | null;
   id: string;
@@ -718,6 +783,8 @@ export interface SessionView {
   raidMap?: { title: string; section?: string; wins: Partial<Record<RaidDifficulty, { at: number; ms: number }>> };
   /** 步驟格鬥（進行中或剛結束）。 */
   duel?: DuelView;
+  /** 紅藍魔王對決（進行中或剛結束）。 */
+  pvp?: PvpView;
   /** 十字交乘對戰（進行中或剛結束）。 */
   cross?: CrossLiveView;
   /**
@@ -878,15 +945,22 @@ export interface CrossRun {
   deadline: number | null;
   pausedAt: number | null;
   endedAt?: number;
-  /** 紅藍拔河：開著才分隊；兩隊平均分差到 margin 就獲勝。 */
+  /** 分隊：開著才分紅藍兩隊。有 pvp 的場次是「紅藍對決」（L1＝普攻、L2＝護盾、L3＝大招）；沒有 pvp 的舊場次是拔河（兩隊平均分差到 margin 就獲勝）。 */
   team: boolean;
   margin: number;
   teams: Record<string, DuelTeam>;
   winner: DuelTeam | 'draw' | null;
+  /**
+   * 紅藍對決（取代拔河，2026-12-11 起勾「紅藍對決」開的場次才有）：戰況設定、隊長名單與輪替、署名。
+   * 戰鬥時鐘＝pvpMaxMs(config) − 剩餘時間（deadline 設成開始＋pvpMaxMs，老師暫停照舊往後延）。
+   */
+  pvp?: Pick<PvpRun, 'config' | 'roster' | 'shift' | 'sign'>;
 }
 /** 學生的一題：原式、卡片（正解＋干擾卡，順序打亂）、左欄是否固定、L3 公因數選項。不含答案。 */
 export interface CrossLiveItem {
   id: string;
+  /** 紅藍對決：在第幾次突發事件中拿的（事件結算後這題不算）。 */
+  sg?: number;
   level: CrossLevel;
   poly: Trinomial;
   leadLocked: boolean;
@@ -946,6 +1020,8 @@ export interface CrossLiveView {
   recent?: { seat: number; id: string; n: number; ok: boolean; points: number; at: number; level: CrossLevel; poly: string }[];
   /** 學生：自己的分數、連對、等級、冷卻、名次與目前這一題。 */
   mine?: CrossLiveMine & { team?: DuelTeam; rank?: number; players: number; item?: CrossLiveItem };
+  /** 紅藍對決的戰況、角色、隊長、排行榜（和課堂的紅藍魔王對決同一份畫面資料；run 是換算好的戰鬥時鐘）。 */
+  pvp?: PvpView;
 }
 
 /* ───────────── 學習紀錄與回家作業 ───────────── */

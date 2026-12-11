@@ -1,6 +1,16 @@
 # 版本紀錄
 
 
+## 未部署 — 2026-12-11（feat/raid-pvp：紅藍魔王對決；十字交乘拔河改成紅藍對決）
+
+- 課堂新增「紅藍魔王對決」：全班分紅藍兩隊，普攻（記憶）／護盾（理解）／大招（應用）互打城堡；三種角色、三個角色排行榜、隊長輪替（號令、署名）、背水一戰、決戰時刻；每場 3 次突發事件（記憶 → 理解 → 應用，事件中戰鬥暫停）。規則與檔案見 `docs/RAID-PVP.md`。
+- 十字交乘限時對戰的拔河改成紅藍對決（L1／L2／L3 對應三招），共用同一套引擎。
+- 突發事件（老師 12/11 決定）：做完 2 題可做加分題（只加個人 ✨）；兩隊各 80% 做完就結算，上限依題型記憶 40／理解 60／應用 90 秒，沒做完算錯。
+- 遊戲性試玩：策略對打數千場、情境模擬、3 場機器學生實機試玩、國中生視角，報告與建議在 `docs/PLAYTEST-2026-12-11-raid-pvp.md`（規則調整尚未套用，等老師決定）。
+- Codex 審核：第 1 輪 `docs/CODEX-REVIEW-2026-12-11-raid-pvp.md`、第 2 輪 `docs/CODEX-REREVIEW-2026-12-11-raid-pvp.md`、第 3 輪 `docs/CODEX-REREVIEW2-2026-12-11-raid-pvp.md`、第 4 輪 `docs/CODEX-REREVIEW3-2026-12-11-raid-pvp.md`，各輪阻擋已修。
+- 測試：單元 322／322；e2e raid-pvp＋cross-pvp＋cross-live 14／14。
+- 題目量查核：`docs/PLAYTEST-2026-12-11-raid-pvp.md` 第 8 節（g9-1-1c 理解 24 題偏少）。
+
 ## 已部署 — 2026-12-11（Worker 版本 3b847e43；第 4 章對戰題型改成五種可複選，合併 feat/quad-type-picker → main 11e5096）
 
 - 由 909 班精熟護照那次部署一起上線：從主資料夾 main a31ee09 部署（含 11e5096）。部署前線上版本 dc59787a（回退：`npx wrangler rollback dc59787a-8782-4936-8666-7117d0b36b29 --env production`）。合併後：`npm run check` 287／287；e2e quad-duel＋stage-focus 21／21、games＋cross-duel＋mastery 21／21。正式站：首頁 200、`/m/` 200、登入頁無 console error；前端 index-DXN2X4Ul.js 含五種題型按鈕與「至少要選一種題型」提示。

@@ -48,6 +48,8 @@ import { parseNumberAnswer, type Vars } from '../shared/expr';
 import { md, plain, answerHtml, tex } from './math';
 import { initRaidUi, liveState, raidMapHtml, raidBoardHtml, raidCardHtml, raidCardKey, raidLocal, raidMiniHtml, raidPanelHtml, raidPhase, raidBusy, patchHtml, updateRaidBoard, wireArt } from './raid-ui';
 import { initRaidAct, raidAct, raidRevisionOf } from './raid-act';
+import { initPvpUi, pvpBoardHtml, pvpCardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelHtml, pvpPanelKey, pvpPhase, updatePvpBoard } from './raid-pvp-ui';
+import { initPvpAct, pvpAct, pvpRevisionOf } from './raid-pvp-act';
 import { RAID_SKIP_COOLDOWN_MS } from '../shared/raid';
 import { duelBlanks, duelBoardHtml, duelCardHtml, duelCardKey, duelLocal, duelPanelHtml, duelPhase, duelPutTile, initDuelUi, updateDuelBoard } from './duel-ui';
 import { DUEL_TEAM_NAME, type DuelTok } from '../shared/duel';
@@ -55,7 +57,7 @@ import QRCode from 'qrcode';
 import { crossGameCardHtml, focusOptionHtml, renderCrossBoard } from './cross-board';
 import { crossDuelGameCardHtml, renderCrossDuel } from './cross-duel';
 import { quadDuelGameCardHtml, renderQuadDuel } from './quad-duel';
-import { crossAct, crossBoardHtml, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
+import { crossAct, crossBoardHtml, updateCrossPvpBoard, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
 import { crossFocusById, isCrossFocus, type CrossFocusId } from '../shared/game-focus';
 import { homeworkAction, initHomeworkUi, leaveStudentSheet, openPlan, renderHomeworkDetail, renderHomeworkList, renderLearning, renderStudentSheet, studentHomeworkHtml } from './homework';
 import { initWorkshopUi, leaveStudentWorkshop, leaveWorkshop, workshopRouteChanged, renderStudentWorkshop, renderWorkshop, resetWorkshop, studentWorkshopHtml, workshopAction } from './workshop';
@@ -458,9 +460,9 @@ function raidGameCardHtml(g: RaidGame) {
   const diff = prefs.get('raidDifficulty', 'normal'),
     secs = prefs.get('raidSeconds', 300);
   const controls = classes.length
-    ? `<div class="raid-game-form"><label>班級<select data-raid-class aria-label="${esc(label)}：班級">${options}</select></label><label>難度<select data-raid-difficulty aria-label="${esc(label)}：難度">${['easy', 'normal', 'hard'].map((d) => `<option value="${d}" ${d === diff ? 'selected' : ''}>${RAID_DIFFICULTY_NAME[d]}</option>`).join('')}</select></label><label>時間<select data-raid-seconds aria-label="${esc(label)}：時間">${[300, 360, 420, 480, 540, 600].map((x) => `<option value="${x}" ${x === secs ? 'selected' : ''}>${x / 60} 分鐘</option>`).join('')}</select></label></div>${btn('開始魔王戰', 'game-raid', 'primary', 'play', `data-lesson="${esc(g.lessonId)}" data-unit="${esc(label)}" data-testid="game-raid-start" aria-label="${esc(label)}：開始魔王戰"`)}`
+    ? `<div class="raid-game-form"><label>班級<select data-raid-class aria-label="${esc(label)}：班級">${options}</select></label><label>模式<select data-raid-mode aria-label="${esc(label)}：模式" data-testid="game-raid-mode"><option value="coop" ${prefs.get<string>('raidMode', 'coop') !== 'pvp' ? 'selected' : ''}>全班合作</option><option value="pvp" ${prefs.get<string>('raidMode', 'coop') === 'pvp' ? 'selected' : ''}>紅藍對決</option></select></label><label>難度<select data-raid-difficulty aria-label="${esc(label)}：難度">${['easy', 'normal', 'hard'].map((d) => `<option value="${d}" ${d === diff ? 'selected' : ''}>${RAID_DIFFICULTY_NAME[d]}</option>`).join('')}</select></label><label>時間<select data-raid-seconds aria-label="${esc(label)}：時間">${[300, 360, 420, 480, 540, 600].map((x) => `<option value="${x}" ${x === secs ? 'selected' : ''}>${x / 60} 分鐘</option>`).join('')}</select></label></div>${btn('開始魔王戰', 'game-raid', 'primary', 'play', `data-lesson="${esc(g.lessonId)}" data-unit="${esc(label)}" data-testid="game-raid-start" aria-label="${esc(label)}：開始魔王戰"`)}`
     : '<p class="muted small-text">先到「班級」建立班級。</p>';
-  return `<article class="course-card raid-game-card" data-testid="game-raid-${esc(g.lessonId.replace(/[a-z]$/, ''))}"><div class="course-thumb raid-game-thumb"><span>${esc(unit)}</span><strong>魔王<small>戰</small></strong><em>全班合作・整節題目</em></div><div class="course-details"><h3>${esc(g.title)}</h3><p>整節每個重點的題目都在裡面。按下就開戰：全班用 iPad 一起答題攻擊魔王，學生用平常的班級代碼＋座號登入。</p>${controls}</div></article>`;
+  return `<article class="course-card raid-game-card" data-testid="game-raid-${esc(g.lessonId.replace(/[a-z]$/, ''))}"><div class="course-thumb raid-game-thumb"><span>${esc(unit)}</span><strong>魔王<small>戰</small></strong><em>全班合作／紅藍對決</em></div><div class="course-details"><h3>${esc(g.title)}</h3><p>整節每個重點的題目都在裡面。按下就開戰：全班用 iPad 一起答題攻擊魔王，學生用平常的班級代碼＋座號登入。</p>${controls}</div></article>`;
 }
 let gameCategory: 'root' | 'raid' | 'cross' | 'quad' = 'root';
 let gameRaidGrade = 'all';
@@ -486,7 +488,7 @@ function gamesStageHtml(raids: RaidGame[]) {
 function renderGamesStage(preserve = false) {
   const host = document.querySelector('#games-stage');
   if (!host || !dashboard) return;
-  const kept = new Map<string, { c?: string; d?: string; s?: string }>();
+  const kept = new Map<string, { c?: string; d?: string; s?: string; m?: string }>();
   let crossState: { session?: string; focus?: string; escalate?: boolean; team?: boolean; duelTime?: string } | null = null;
   const quadTime = preserve && gameCategory === 'quad' ? host.querySelector<HTMLInputElement>('input[name="qd-card-time"]:checked')?.value : undefined;
   if (preserve) {
@@ -494,6 +496,7 @@ function renderGamesStage(preserve = false) {
       kept.set(card.dataset.testid || '', {
         c: card.querySelector<HTMLSelectElement>('[data-raid-class]')?.value,
         d: card.querySelector<HTMLSelectElement>('[data-raid-difficulty]')?.value,
+        m: card.querySelector<HTMLSelectElement>('[data-raid-mode]')?.value,
         s: card.querySelector<HTMLSelectElement>('[data-raid-seconds]')?.value,
       });
     }
@@ -518,6 +521,7 @@ function renderGamesStage(preserve = false) {
       };
       setOpt('[data-raid-class]', k.c);
       setOpt('[data-raid-difficulty]', k.d);
+      setOpt('[data-raid-mode]', k.m);
       setOpt('[data-raid-seconds]', k.s);
     }
   }
@@ -1429,7 +1433,7 @@ function restoreStudentUi(k: NonNullable<ReturnType<typeof keepStudentUi>>) {
 }
 /** 重畫後這段時間內點到的選項不算（畫面剛跳動，可能點錯）。 */
 const SETTLE_MS = 450;
-const SETTLE_ACTIONS = new Set(['choose', 'scale', 'quiz-choose', 'quiz-conf', 'make-key', 'raid-answer', 'raid-pick', 'duel-rule', 'duel-tile']);
+const SETTLE_ACTIONS = new Set(['choose', 'scale', 'quiz-choose', 'quiz-conf', 'make-key', 'raid-answer', 'raid-pick', 'pvp-answer', 'duel-rule', 'duel-tile']);
 function renderSession() {
   if (!view || !user) return;
   // 拆掉白板前：收尾還沒抬筆的一筆，把還沒存的筆跡同步交給存檔佇列（新白板讀得到）
@@ -1463,7 +1467,7 @@ function renderSession() {
   // 同一頁、同一題重畫：記下捲動位置與正在輸入的格子，畫完放回去
   const keep = teacher ? null : keepStudentUi(`${s.id}:${index}:${a?.id ?? ''}:${studentTab}:${editing}`);
   const quizKeep = teacher ? null : saveQuizScroll();
-  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn('專注', 'stage-focus', 'quiet', 'expand', 'data-testid="stage-focus" title="簡報放大成全螢幕，保留畫筆等上課工具"')}${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}${teacher ? focusTools(index, total) : ''}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
+  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn('專注', 'stage-focus', 'quiet', 'expand', 'data-testid="stage-focus" title="簡報放大成全螢幕，保留畫筆等上課工具"')}${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showPvpBoard() ? pvpBoardHtml(pvpLiveOf(view.pvp!)) : showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}${teacher ? focusTools(index, total) : ''}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
   const stage = document.querySelector<HTMLElement>('#slide-stage')!;
   renderBuzzLayer();
   if (!teacher) mountHandPad();
@@ -1487,6 +1491,7 @@ function renderSession() {
   const duelHost = document.querySelector<HTMLElement>('#duel-board-host');
   if (duelHost && showDuelBoard()) updateDuelBoard(duelHost, view.duel!, serverTime());
   if (view.cross && s.cross) refreshCross();
+  if (view.pvp && s.pvp) refreshPvp();
   celebrateGoal(view);
   const video = stage.querySelector<HTMLVideoElement>('.anim-focus video');
   if (video && resume) {
@@ -1561,6 +1566,7 @@ function studentPanel(a: Activity | undefined, index: number) {
   if (myPractice()) return `<div class="panel-scroll"><div id="student-answer">${practiceCard()}</div><div id="class-events">${eventsHtml()}</div></div>`;
   if (view!.cross && s.cross) return `<div class="panel-scroll"><div id="student-answer" data-xl-key="${esc(crossCardKey(view!.cross, serverTime()))}">${crossCardHtml(view!.cross, serverTime())}</div></div>`;
   if (view!.duel && s.duel) return `<div class="panel-scroll"><div id="student-answer" data-duel-key="${esc(duelCardKey(view!.duel, serverTime()))}">${duelCardHtml(view!.duel, serverTime())}</div></div>`;
+  if (view!.pvp && s.pvp) return `<div class="panel-scroll raid-scroll"><div id="student-answer" data-pvp-key="${esc(pvpCardKey(view!.pvp, user!.seat!, serverTime()))}">${pvpCardHtml(view!.pvp, user!.seat!, serverTime())}</div></div>`;
   if (view!.raid && s.raid) return `<div class="panel-scroll raid-scroll"><div id="student-answer" data-raid-key="${esc(raidCardKey(view!.raid, serverTime()))}">${raidCardHtml(view!.raid, serverTime())}</div></div>`;
   if (view!.quiz && s.quiz) {
     const html = quizCard();
@@ -1593,7 +1599,14 @@ function teacherPanel(a: Activity | undefined, screen: boolean) {
   const quizSection = onQuizPage || s.quiz || s.pkLobby ? `<section class="quiz-tools" id="quiz-panel">${quizPanel()}</section>` : '';
   // 魔王戰在一節最後一堂的最後一頁；進行中時其他頁也留著控制區
   const onRaidPage = !!view!.lesson.slides[s.slideIndex]?.raidPage;
-  const raidSection = onRaidPage || s.raid ? `<section class="quiz-tools raid-tools" id="raid-panel">${raidPanel()}</section>` : '';
+  // 魔王戰頁：全班合作（原本的魔王戰）或紅藍對決（2026-12-11）；進行中的那一個一直留著控制區
+  const pvpOn = !!s.pvp || (onRaidPage && !s.raid && raidMode() === 'pvp');
+  const modeSwitch = onRaidPage && !s.raid && !s.pvp ? `<div class="raid-mode-switch" role="group" aria-label="魔王戰模式">${(['coop', 'pvp'] as const).map((m) => `<button type="button" class="chip ${raidMode() === m ? 'selected' : ''}" data-action="raid-mode" data-mode="${m}" data-testid="raid-mode-${m}">${m === 'coop' ? '全班合作' : '紅藍對決'}</button>`).join('')}</div>` : '';
+  const raidSection = pvpOn
+    ? `<section class="quiz-tools raid-tools" id="pvp-panel" data-testid="pvp-panel">${modeSwitch}<div id="pvp-panel-body">${pvpPanel()}</div></section>`
+    : onRaidPage || s.raid
+      ? `<section class="quiz-tools raid-tools" id="raid-panel">${modeSwitch}${raidPanel()}</section>`
+      : '';
   // 步驟格鬥在課後檢核頁前面那一頁；進行中時其他頁也留著控制區
   const onDuelPage = !!view!.lesson.slides[s.slideIndex]?.duelPage;
   const duelSection = onDuelPage || s.duel ? `<section class="quiz-tools duel-tools" id="duel-panel">${duelPanel()}</section>` : '';
@@ -1982,6 +1995,9 @@ function applyQuizFocus() {
 initRaidUi({ esc, md, btn, icon, figure: (svg) => quizFigure(svg), serverTime, route: () => routeVersion });
 // 魔王戰學生的操作（src/raid-act.ts）：回應晚到時以較新的狀態為準
 initRaidAct({ api, view: () => view, route: () => routeVersion, refresh: () => refreshRaid(), resync: () => void refreshSession(), toast: (m) => toast(m), playCorrect });
+initPvpUi({ esc, md, btn, icon, figure: (svg) => quizFigure(svg), serverTime, route: () => routeVersion });
+// 紅藍魔王對決學生的操作（src/raid-pvp-act.ts）
+initPvpAct({ api, view: () => view, route: () => routeVersion, refresh: () => refreshPvp(), resync: () => void refreshSession(), toast: (m, e) => toast(m, e), playCorrect });
 initHomeworkUi({ toast, modal, closeModal, navigate, shell, classes: () => dashboard?.classes || [] });
 initWorkshopUi({ toast, modal, closeModal, navigate, shell, classes: () => dashboard?.classes || [], brand: () => brand(), userId: () => user?.id || '' });
 initMasteryUi({
@@ -2073,7 +2089,7 @@ setInterval(() => {
   if (view?.duel && view.session.duel) refreshDuel();
 }, 250);
 /* ───────────── 十字交乘・全班連線對戰 ───────────── */
-initCrossLive({ esc, btn, icon, tex, serverTime, api: (path, method, body) => api(path, method, body), view: () => view, route: () => routeVersion, toast: (m, e) => toast(m, e), resync: () => void refreshSession(), playCorrect });
+initCrossLive({ esc, btn, icon, tex, serverTime, api: (path, method, body) => api(path, method, body), view: () => view, route: () => routeVersion, toast: (m, e) => toast(m, e), resync: () => void refreshSession(), playCorrect, seat: () => user?.seat ?? 0 });
 let crossPanelKeyNow = '';
 /** 十字交乘對戰頁上老師改選、還沒開戰的重點（課堂 ID:頁面 ID → 重點）。 */
 const crossPageFocus = new Map<string, CrossFocusId>();
@@ -2105,7 +2121,8 @@ function refreshCross() {
   if (user.role === 'teacher') {
     const host = document.querySelector<HTMLElement>('#cross-live-host');
     if (host) {
-      if (cv) {
+      if (cv?.pvp) updateCrossPvpBoard(host, cv, now, patchHtml);
+      else if (cv) {
         if (!host.querySelector('[data-testid="xl-board"]')) host.innerHTML = crossBoardHtml();
         updateCrossBoard(host.firstElementChild as HTMLElement, cv, now);
       } else if (host.innerHTML) host.innerHTML = '';
@@ -2137,7 +2154,8 @@ async function crossAction(act: string, el: HTMLElement): Promise<boolean> {
     case 'xl-game-start': {
       const id = val<HTMLSelectElement>('xl-game-session')?.value;
       if (!id) return true;
-      await api(`/sessions/${id}/control`, 'POST', { action: 'cross-start', ...crossFocusValue('xl-game-focus'), team: !!val<HTMLInputElement>('xl-game-team')?.checked, seconds: 0 });
+      const team = !!val<HTMLInputElement>('xl-game-team')?.checked;
+      await api(`/sessions/${id}/control`, 'POST', { action: 'cross-start', ...crossFocusValue('xl-game-focus'), team, ...(team ? { pvp: true, seconds: 300 } : { seconds: 0 }) });
       navigate(`/session/${id}`);
       return true;
     }
@@ -2151,9 +2169,20 @@ async function crossAction(act: string, el: HTMLElement): Promise<boolean> {
       prefs.set('xlMargin', margin);
       prefs.set('xlTeam', team);
       prefs.set('xlEscalate', escalate);
-      await control('cross-start', { focus, escalate, seconds, margin, team });
+      // 勾「紅藍對決」：開紅藍對決（取代拔河）
+      await control('cross-start', { focus, escalate, seconds, margin, team, ...(team ? { pvp: true } : {}) });
       return true;
     }
+    case 'xl-pvp-surge':
+    case 'xl-pvp-sign-clear':
+      await control(act.replace('xl-', 'cross-'));
+      return true;
+    case 'xl-pvp-captain-next':
+      await control('cross-pvp-captain-next', { team: el.dataset.team });
+      return true;
+    case 'xl-pvp-team':
+      await control('cross-pvp-team', { seat: Number(el.dataset.seat), team: el.dataset.team });
+      return true;
     case 'xl-pause':
     case 'xl-resume':
       await control('cross-pause', { value: act === 'xl-pause' });
@@ -2281,7 +2310,7 @@ function refreshRaid() {
   }
   const host = document.querySelector<HTMLElement>('#raid-board-host');
   {
-    if (host) {
+    if (host && !showPvpBoard()) {
       if (showRaidBoard()) {
         if (!host.querySelector('[data-testid="raid-board"]')) {
           host.innerHTML = raidBoardHtml(v.raid!, v.session.lessonId);
@@ -2297,7 +2326,7 @@ function refreshRaid() {
           host.innerHTML = raidMapHtml(v.raidMap!, v.session.lessonId);
           wireArt(host);
         }
-      } else if (host.innerHTML) host.innerHTML = '';
+      } else if (host.innerHTML && !showPvpBoard()) host.innerHTML = '';
     }
   }
   if (user.role === 'teacher') {
@@ -2352,6 +2381,77 @@ function refreshRaid() {
 }
 setInterval(() => {
   if (view?.raid && view.session.raid) refreshRaid();
+}, 250);
+
+/* ───────────── 紅藍魔王對決（src/raid-pvp-ui.ts） ───────────── */
+const raidMode = (): 'coop' | 'pvp' => (prefs.get<string>('raidMode', 'coop') === 'pvp' ? 'pvp' : 'coop');
+/** 大螢幕：老師在任何一頁都投影（對決進行中、結算）；學生的平板左側（手機的「教材」分頁）也看得到。 */
+function showPvpBoard() {
+  return !!view?.pvp && !!view.session.pvp;
+}
+function pvpPanel() {
+  const v = view!;
+  return pvpPanelHtml(v.pvp && v.session.pvp ? v.pvp : undefined, prefs.get('pvpSeconds', 300));
+}
+let pvpPanelKeyNow = '';
+let pvpResultFetch = 0;
+function refreshPvp() {
+  const v = view;
+  if (!v || !user) return;
+  const now = serverTime();
+  const p = v.pvp && v.session.pvp ? v.pvp : undefined;
+  // 時間到、或城堡被打倒時沒有人作答，伺服器不會推送：本機算出已經結束就去拿結算
+  if (p && !p.results) {
+    const l = pvpLiveOf(p);
+    if (pvpPhase(l, pvpNow(l, now), now) === 'over' && Date.now() - pvpResultFetch > 2000) {
+      pvpResultFetch = Date.now();
+      setTimeout(() => void refreshSession(), 600);
+    }
+  }
+  const host = document.querySelector<HTMLElement>('#raid-board-host');
+  if (host) {
+    if (p) updatePvpBoard(host, pvpLiveOf(p), now, patchHtml);
+    else if (host.querySelector('[data-testid="pvp-board"]')) host.innerHTML = '';
+  }
+  if (user.role === 'teacher') {
+    const body = document.querySelector<HTMLElement>('#pvp-panel-body');
+    if (body && !body.contains(document.activeElement)) {
+      const key = pvpPanelKey(p, now);
+      if (key !== pvpPanelKeyNow) {
+        pvpPanelKeyNow = key;
+        body.innerHTML = pvpPanel();
+      }
+    }
+    return;
+  }
+  const card = document.querySelector<HTMLElement>('#student-answer');
+  if (!card || !p || card.dataset.pvpKey === undefined) return;
+  const key = pvpCardKey(p, user.seat!, now);
+  const scroller = card.closest<HTMLElement>('.raid-scroll');
+  if (card.dataset.pvpKey !== key) {
+    // 第 5 欄是題目 ID（pvpCardKey：場次、階段、隊伍、角色、題目…）
+    const newQuestion = (card.dataset.pvpKey || '').split('|')[4] !== key.split('|')[4];
+    card.dataset.pvpKey = key;
+    // 隊長署名輸入框正在打字：不重畫（打的字會不見）
+    if (document.activeElement?.id === 'pvp-sign-input') {
+      const mini = card.querySelector('#pvp-mini');
+      if (mini && p.mine) patchHtml(mini, pvpMiniHtml(pvpLiveOf(p), p.mine.team, now));
+      card.dataset.pvpKey = '';
+      return;
+    }
+    patchHtml(card, pvpCardHtml(p, user.seat!, now));
+    if (newQuestion && scroller && scroller.scrollTop && !userScrolling()) scroller.scrollTop = 0;
+  } else {
+    const mini = card.querySelector('#pvp-mini');
+    if (mini && p.mine) patchHtml(mini, pvpMiniHtml(pvpLiveOf(p), p.mine.team, now));
+    card.querySelectorAll<HTMLElement>('[data-lock-until]').forEach((el) => {
+      const t = String(Math.max(0, Math.ceil((Number(el.dataset.lockUntil) - now) / 1000)));
+      if (el.textContent !== t) el.textContent = t;
+    });
+  }
+}
+setInterval(() => {
+  if (view?.pvp && view.session.pvp) refreshPvp();
 }, 250);
 /** 學生的測驗卡：全班測驗可以前後翻、改答案再交卷；PK 與錯題練習選了就鎖定、馬上知道對錯。 */
 function quizCard(): string {
@@ -3033,7 +3133,7 @@ function viewSignature(v: SessionView) {
   const s = v.session;
   // 學生端：自己被派到（或結束）補救練習也要整個重畫
   const mine = user?.role === 'student' ? (v.practice?.entries.length ?? 0) : '';
-  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
+  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.pvp?.id ?? ''}/${s.pvp?.endedAt ?? ''}`, `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
 }
 function gradesSignature(v: SessionView) {
   return v.grades.map((g) => `${g.answerId}:${g.total}:${g.released}:${g.gradedAt}`).sort().join('|');
@@ -3267,6 +3367,12 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       const quizChanged = JSON.stringify(n.quiz ?? null) !== JSON.stringify(view.quiz ?? null);
       // 魔王戰：學生端的題目、鎖住時間以本機為準（作答回應比推送新）
       if (n.raid && view.raid && n.raid.run.id === view.raid.run.id && user.role === 'student' && n.session.revision <= raidRevisionOf(n.raid.run.id)) n.raid.mine = view.raid.mine;
+      // 紅藍魔王對決：比操作回應舊的推送（revision 較小），學生端的題目、鎖住時間以本機為準；
+      // 同一個 revision 以伺服器為準（突發事件結算這類照時間變的狀態不會加 revision）
+      if (n.pvp && view.pvp && n.pvp.run.id === view.pvp.run.id && user.role === 'student' && n.session.revision < pvpRevisionOf(n.pvp.run.id)) {
+        n.pvp.mine = view.pvp.mine;
+        n.pvp.run.sign = view.pvp.run.sign;
+      }
       // 步驟格鬥：學生端的題目以本機為準（作答回應比推送新）
       if (n.duel && view.duel && n.duel.run.id === view.duel.run.id && user.role === 'student' && n.session.revision <= duelRevision) n.duel.mine = view.duel.mine;
       // 十字交乘對戰：比作答回應舊的推送，學生端的題目、分數以本機為準
@@ -3274,6 +3380,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       view = n;
       if (quizChanged && !busy) refreshQuiz();
       if (n.raid && !busy) refreshRaid();
+      if ((n.pvp || document.querySelector('[data-testid="pvp-board"]')) && !busy) refreshPvp();
       if (n.duel && !busy) refreshDuel();
       if ((n.cross || document.querySelector('#cross-live-host')?.innerHTML) && !busy) refreshCross();
       if (practiceChanged) {
@@ -3847,6 +3954,8 @@ async function action(el: HTMLElement) {
         classId,
         difficulty: pick('[data-raid-difficulty]') || 'normal',
         seconds: Number(pick('[data-raid-seconds]') || 300),
+        // 紅藍對決：5／8／10 分鐘（選的時間取最接近的），不分難度
+        mode: pick('[data-raid-mode]') === 'pvp' ? ('pvp' as const) : ('coop' as const),
         pick: ++raidPick,
         className: dashboard?.classes.find((c) => c.id === classId)?.name || '',
         unit: el.dataset.unit || '',
@@ -3854,6 +3963,8 @@ async function action(el: HTMLElement) {
       prefs.set('raidDifficulty', opts.difficulty);
       prefs.set('raidSeconds', opts.seconds);
       prefs.set('raidClass', classId);
+      prefs.set('raidMode', opts.mode);
+      if (opts.mode === 'pvp') opts.seconds = [300, 480, 600].reduce((a, b) => (Math.abs(b - opts.seconds) < Math.abs(a - opts.seconds) ? b : a));
       const rv = routeVersion;
       let plan: RaidGamePlan;
       try {
@@ -4248,6 +4359,30 @@ async function action(el: HTMLElement) {
     case 'raid-end':
     case 'raid-close':
       return control(act);
+    case 'raid-mode':
+      prefs.set('raidMode', el.dataset.mode === 'pvp' ? 'pvp' : 'coop');
+      return renderSession();
+    case 'pvp-start': {
+      const seconds = Number(document.querySelector<HTMLSelectElement>('#pvp-seconds')?.value || prefs.get('pvpSeconds', 300));
+      prefs.set('pvpSeconds', seconds);
+      return control('pvp-start', { seconds });
+    }
+    case 'pvp-end':
+    case 'pvp-close':
+    case 'pvp-surge':
+      return control(act);
+    case 'pvp-sign-clear':
+      return control(act);
+    case 'pvp-captain-next':
+      return control(act, { team: el.dataset.team });
+    case 'pvp-team':
+      return control(act, { seat: Number(el.dataset.seat), team: el.dataset.team });
+    case 'pvp-role':
+    case 'pvp-draw':
+    case 'pvp-answer':
+    case 'pvp-order':
+    case 'pvp-sign':
+      return pvpAct(act, el);
     case 'duel-start': {
       const seconds = Number(document.querySelector<HTMLSelectElement>('#duel-seconds')?.value || prefs.get('duelSeconds', 480));
       prefs.set('duelSeconds', seconds);
@@ -4650,11 +4785,12 @@ async function action(el: HTMLElement) {
   }
 }
 /** pick：第幾次按「開始魔王戰」（raidPick）；className、unit：確認框寫出要開哪一班、哪個單元。 */
-type RaidGameOpts = { lessonId: string; classId: string; difficulty: string; seconds: number; pick: number; className: string; unit: string };
-const raidBody = (o: RaidGameOpts) => ({ lessonId: o.lessonId, classId: o.classId, difficulty: o.difficulty, seconds: o.seconds });
+type RaidGameOpts = { lessonId: string; classId: string; difficulty: string; seconds: number; pick: number; className: string; unit: string; mode?: 'coop' | 'pvp' };
+const raidBody = (o: RaidGameOpts) => ({ lessonId: o.lessonId, classId: o.classId, difficulty: o.difficulty, seconds: o.seconds, ...(o.mode === 'pvp' ? { mode: 'pvp' } : {}) });
+const raidGameName = (o: RaidGameOpts) => (o.mode === 'pvp' ? '紅藍對決' : '魔王戰');
 /** 這次的計畫還算數：還在遊戲區且停在魔王戰分類、沒換過頁、而且是最後一次按的那張卡。 */
 const raidCurrent = (opts: RaidGameOpts, rv: number) => rv === routeVersion && currentRoute === '/games' && gameCategory === 'raid' && opts.pick === raidPick;
-const raidTarget = (opts: RaidGameOpts) => `<p class="muted">班級：${esc(opts.className)}　單元：${esc(opts.unit)}</p>`;
+const raidTarget = (opts: RaidGameOpts) => `<p class="muted">班級：${esc(opts.className)}　單元：${esc(opts.unit)}　模式：${raidGameName(opts)}${opts.mode === 'pvp' ? `（${opts.seconds / 60} 分鐘）` : ''}</p>`;
 type RaidGamePlan = { mode: 'enter' | 'start' | 'replace' | 'new'; sessionId: string | null; title?: string; busy: string[]; token: string };
 /**
  * 照伺服器算的計畫決定要不要確認：

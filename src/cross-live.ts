@@ -11,6 +11,8 @@
  *   送出被 429／409 拒絕時和伺服器重新同步。
  *   公因數（與需要時的提出負號）選好之前，不產生卡片、固定左欄與 data-value，放卡／收回也在處理函式擋掉。
  *   同學得分的推送只更新分數、名次、拔河這幾個小元素，不重畫題目。
+ * - 紅藍對決（取代拔河；run.pvp）：L1＝普攻、L2＝護盾、L3＝大招。學生先選角色、選一招拿那一級的題目，
+ *   答對就出招（戰況、突發事件、隊長號令與署名、三種角色排行榜和課堂的紅藍魔王對決同一套 src/raid-pvp-ui.ts）。
  * 出題、判定都在伺服器（worker/cross.ts，用 shared/cross.ts），學生端拿不到答案。
  */
 import './cross-live.css';
@@ -19,6 +21,8 @@ import { crossDivide, crossNeedsSign, crossSignOptions, crossSignSalt, leadText,
 import { CROSS_FOCUS, crossFocusById, crossLevelLabel, crossNextFocus, crossRunFocus, type CrossFocusId } from '../shared/game-focus';
 import { focusLabelHtml, focusOptionHtml } from './cross-board';
 import { DUEL_TEAM_NAME, type DuelTeam } from '../shared/duel';
+import { PVP_ROLE_NAME, PVP_TEAM_NAME, pvpMaxMs, pvpSurgeLeft, type PvpKind } from '../shared/raid-pvp';
+import { captainHtml, movesHtml, pvpBoardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelKey, pvpPhase, pvpRanksHtml, pvpSurgeBonusHtml, pvpSurgeProgress, pvpRoleSvg, pvpTeamControlsHtml, rolePicker, surgeName, updatePvpBoard, type PvpLive } from './raid-pvp-ui';
 
 export interface CrossLiveHelpers {
   esc(s: string): string;
@@ -32,6 +36,8 @@ export interface CrossLiveHelpers {
   toast(message: string, error?: boolean): void;
   resync(): void;
   playCorrect(): void;
+  /** 學生自己的座號（紅藍對決的突發事件剩幾題）。 */
+  seat(): number;
 }
 let H: CrossLiveHelpers;
 export function initCrossLive(h: CrossLiveHelpers) {
@@ -116,7 +122,26 @@ function winnerText(v: CrossLiveView) {
   return '這一場結束';
 }
 
-/* ───────── 拔河 ───────── */
+/* ───────── 紅藍對決（取代拔河） ───────── */
+/** 三招的說法：用重點的名稱（畫面上不寫 L1／L2／L3）。 */
+export const CROSS_KIND_LEVEL: Record<PvpKind, string> = { attack: crossLevelLabel(1), shield: crossLevelLabel(2), ultimate: crossLevelLabel(3) };
+const KIND_RULE = `「${crossLevelLabel(1)}」＝普攻、「${crossLevelLabel(2)}」＝護盾、「${crossLevelLabel(3)}」＝大招`;
+/** 戰況：戰鬥時鐘＝pvpMaxMs − 剩餘時間（老師暫停、結束時停住；和伺服器 crossPvpElapsed 同一個算法）。 */
+export function crossPvpLive(v: CrossLiveView): PvpLive | null {
+  if (!v.pvp) return null;
+  const r = v.run;
+  const max = pvpMaxMs(v.pvp.run.config);
+  return { ...pvpLiveOf(v.pvp), level: CROSS_KIND_LEVEL, elapsed: (now) => max - Math.max(0, (r.deadline ?? 0) - (r.endedAt ?? r.pausedAt ?? now)) };
+}
+/** 老師大螢幕：紅藍對決的戰場（兩座城堡、突發事件、三種角色排行榜）。 */
+export function updateCrossPvpBoard(host: HTMLElement, v: CrossLiveView, now: number, patch: (el: Element, html: string) => void) {
+  const l = crossPvpLive(v);
+  if (!l) return;
+  if (!host.querySelector('[data-testid="pvp-board"]')) host.innerHTML = pvpBoardHtml(l);
+  updatePvpBoard(host, l, now, patch);
+}
+
+/* ───────── 拔河（舊場次） ───────── */
 /** 繩結的位置：−1（紅隊那一端）～ 1（藍隊那一端），兩隊平均分差 ÷ 門檻。 */
 export function ropePos(v: CrossLiveView) {
   if (!v.teams) return 0;
@@ -230,28 +255,53 @@ export function crossPanelHtml(v: CrossLiveView | undefined, prefs: { focus: Cro
   const head = `<header><strong>${H.icon('grid')}十字交乘對戰</strong></header>`;
   if (!v) {
     const opt = (list: [number, string][], cur: number) => list.map(([x, l]) => `<option value="${x}" ${x === cur ? 'selected' : ''}>${l}</option>`).join('');
-    return `${head}<p class="muted small-text">每位同學各自一題（數字都不一樣），在 iPad 上把卡片放進十字圖再送出；伺服器判定，答對看速度與連對加分。題目固定在選的重點；要逐步加深就勾「自動進到下一個重點」。</p><div class="xl-form">${crossFocusPickerHtml('xl-focus', prefs.focus, prefs.escalate)}<label>限時<select id="xl-seconds" data-testid="xl-seconds">${opt([[0, '不限時'], [180, '3 分鐘'], [300, '5 分鐘'], [480, '8 分鐘']], prefs.seconds)}</select></label><label class="xl-check"><input type="checkbox" id="xl-team" data-testid="xl-team" ${prefs.team ? 'checked' : ''}>紅藍兩隊拔河</label><label>拔河勝負門檻（平均分差）<select id="xl-margin">${opt([[200, '200 分'], [300, '300 分'], [500, '500 分'], [800, '800 分']], prefs.margin)}</select></label></div><div class="tool-row">${H.btn('開始對戰', 'xl-start', 'primary', 'bolt', 'data-testid="xl-start"')}</div>`;
+    return `${head}<p class="muted small-text">每位同學各自一題（數字都不一樣），在 iPad 上把卡片放進十字圖再送出；伺服器判定，答對看速度與連對加分。題目固定在選的重點；要逐步加深就勾「自動進到下一個重點」。</p><div class="xl-form">${crossFocusPickerHtml('xl-focus', prefs.focus, prefs.escalate)}<label>限時<select id="xl-seconds" data-testid="xl-seconds">${opt([[0, '不限時'], [180, '3 分鐘'], [300, '5 分鐘'], [480, '8 分鐘'], [600, '10 分鐘']], prefs.seconds)}</select></label><label class="xl-check"><input type="checkbox" id="xl-team" data-testid="xl-team" ${prefs.team ? 'checked' : ''}>紅藍對決</label><p class="muted small-text">紅藍對決：${KIND_RULE}；依學習紀錄分成烈焰軍團與寒霜軍團互打城堡，有隊長號令、每場 3 次突發事件（依序三種重點）；限時 5／8／10 分鐘（其他選項一律 5 分鐘）。</p></div><div class="tool-row">${H.btn('開始對戰', 'xl-start', 'primary', 'bolt', 'data-testid="xl-start"')}</div>`;
   }
   const now = H.serverTime();
   const phase = crossPhase(v, now);
+  if (v.pvp) return crossPvpPanelHtml(v, head, now);
   const status = `<p class="quiz-status" data-testid="xl-panel-status">${phase === 'on' ? '進行中' : phase === 'paused' ? '暫停中' : v.run.team ? winnerText(v) : '已結束'}｜${H.esc(crossRunFocusText(v.run))}${v.run.team && v.teams ? `｜紅隊 ${v.teams.size.red} 人・藍隊 ${v.teams.size.blue} 人` : ''}</p>`;
   if (phase === 'over') return `${head}${status}<div class="tool-row">${H.btn('重新開始', 'xl-reset', 'primary', 'dice', 'data-testid="xl-reset"')}${H.btn('關閉', 'xl-close', 'quiet', 'x', 'data-testid="xl-close"')}</div>`;
   return `${head}${status}<div class="tool-row">${phase === 'paused' ? H.btn('繼續', 'xl-resume', 'primary', 'play', 'data-testid="xl-resume"') : H.btn('暫停', 'xl-pause', 'secondary', 'clock', 'data-testid="xl-pause"')}${H.btn(v.run.team ? '關閉拔河' : '開啟紅藍拔河', 'xl-team', 'secondary', 'users', `data-value="${v.run.team ? '0' : '1'}" data-testid="xl-team-toggle"`)}</div><div class="tool-row">${H.btn('重新開始', 'xl-reset', 'quiet', 'dice', 'data-testid="xl-reset"')}${H.btn('結束這一場', 'xl-end', 'quiet danger', 'x', 'data-testid="xl-end"')}</div>`;
 }
 export function crossPanelKey(v: CrossLiveView | undefined, now: number) {
-  return v ? `${v.run.id}:${crossPhase(v, now)}:${v.run.team}:${v.teams?.size.red ?? ''}:${v.teams?.size.blue ?? ''}:${v.run.winner}` : 'none';
+  return v ? `${v.run.id}:${crossPhase(v, now)}:${v.run.team}:${v.teams?.size.red ?? ''}:${v.teams?.size.blue ?? ''}:${v.run.winner}:${v.pvp ? pvpPanelKey({ ...v.pvp, ...pvpViewClock(v) }, now) : ''}` : 'none';
+}
+/** pvpPanelKey 用的戰鬥時鐘：把 run.startedAt 換成「現在 − 戰鬥時鐘」。 */
+function pvpViewClock(v: CrossLiveView) {
+  const l = crossPvpLive(v)!;
+  const now = H.serverTime();
+  return { run: { ...v.pvp!.run, startedAt: now - l.elapsed(now) } };
+}
+function crossPvpPanelHtml(v: CrossLiveView, head: string, now: number) {
+  const l = crossPvpLive(v)!;
+  const s = pvpNow(l, now);
+  const phase = crossPhase(v, now);
+  const over = phase === 'over' || pvpPhase(l, s, now) === 'over';
+  const g = s.surge;
+  const surgeInfo = !g ? '' : g.cur ? '突發事件進行中' : g.next === null ? `突發事件 ${g.count} 次（已全部用完）` : `突發事件 ${g.count}／3`;
+  const status = `<p class="quiz-status" data-testid="xl-panel-status">${over ? winnerText(v) : phase === 'paused' ? '暫停中' : '紅藍對決中'}｜${v.run.seconds / 60} 分鐘${over ? '' : `｜${surgeInfo}`}</p>`;
+  if (over) return `${head}${status}<div class="tool-row">${H.btn('再戰一場', 'xl-reset', 'primary', 'dice', 'data-testid="xl-reset"')}${H.btn('關閉', 'xl-close', 'quiet', 'x', 'data-testid="xl-close"')}</div>`;
+  const pause = phase === 'paused' ? H.btn('繼續', 'xl-resume', 'primary', 'play', 'data-testid="xl-resume"') : H.btn('暫停', 'xl-pause', 'secondary', 'clock', 'data-testid="xl-pause"');
+  return `${head}${status}${pvpTeamControlsHtml(v.pvp!, s, phase === 'on', 'xl-pvp', pause)}<div class="tool-row">${H.btn('重新開始', 'xl-reset', 'quiet', 'dice', 'data-testid="xl-reset"')}${H.btn('結束這一場', 'xl-end', 'quiet danger', 'x', 'data-testid="xl-end"')}</div>`;
 }
 
 /** 遊戲活動頁：選一堂進行中的課，開始對戰（學生從平常的課堂畫面加入）。 */
 export function crossLiveGameCardHtml(sessions: Session[]): string {
   const live = sessions.filter((s) => !s.ended);
   const pick = live.length
-    ? `<label class="xl-game-pick">上課中的課堂<select id="xl-game-session" data-testid="xl-game-session">${live.map((s) => `<option value="${H.esc(s.id)}">${H.esc(s.className)}・${H.esc(s.title)}</option>`).join('')}</select></label>${crossFocusPickerHtml('xl-game-focus', 'a1', false)}<label class="xl-check"><input type="checkbox" id="xl-game-team">紅藍兩隊拔河</label><div class="course-actions">${H.btn('開始對戰', 'xl-game-start', 'primary', 'bolt', 'data-testid="xl-game-start"')}</div>`
+    ? `<label class="xl-game-pick">上課中的課堂<select id="xl-game-session" data-testid="xl-game-session">${live.map((s) => `<option value="${H.esc(s.id)}">${H.esc(s.className)}・${H.esc(s.title)}</option>`).join('')}</select></label>${crossFocusPickerHtml('xl-game-focus', 'a1', false)}<label class="xl-check"><input type="checkbox" id="xl-game-team">紅藍對決（5 分鐘）</label><div class="course-actions">${H.btn('開始對戰', 'xl-game-start', 'primary', 'bolt', 'data-testid="xl-game-start"')}</div>`
     : `<p class="muted small-text">目前沒有上課中的課堂。先到「我的課程」按「開始上課」，學生登入後再回來開對戰（或在課堂的老師工具列按「十字交乘對戰」）。</p>`;
-  return `<article class="course-card cx-game-card xl-game-card" data-testid="game-cross-live"><div class="course-thumb cx-thumb xl-thumb"><span>八年級 3-2</span><strong>十字<small>對戰</small></strong><em>全班連線・每人一題</em></div><div class="course-details"><h3>十字交乘（全班連線對戰）</h3><p>每位同學在 iPad 上拿到不同的題目，把卡片放進十字圖送出，伺服器判定；大螢幕顯示排行榜，可開紅藍兩隊拔河。</p><div class="course-meta">${H.icon('users')}學生用平常的課堂登入加入</div>${pick}</div></article>`;
+  return `<article class="course-card cx-game-card xl-game-card" data-testid="game-cross-live"><div class="course-thumb cx-thumb xl-thumb"><span>八年級 3-2</span><strong>十字<small>對戰</small></strong><em>全班連線・每人一題</em></div><div class="course-details"><h3>十字交乘（全班連線對戰）</h3><p>每位同學在 iPad 上拿到不同的題目，把卡片放進十字圖送出，伺服器判定；大螢幕顯示排行榜，可開紅藍對決（三種重點各是一招）。</p><div class="course-meta">${H.icon('users')}學生用平常的課堂登入加入</div>${pick}</div></article>`;
 }
 
 /* ───────── 學生 iPad ───────── */
+/** 手上的題：紅藍對決上一次突發事件中拿的（本機時鐘已經算到事件結算）就當作沒有，回到選招。 */
+function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
+  const it = v.mine?.item;
+  if (!it || it.sg === undefined || !v.pvp) return it;
+  return pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
+}
 function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   const runId = v.run.id;
   const pend = pendingOf(runId);
@@ -259,7 +309,7 @@ function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   if (crossPhase(v, H.serverTime()) === 'over') return undefined;
   const res = resultOf(runId);
   if (res) return res.item;
-  return v.mine?.item;
+  return liveItem(v);
 }
 function mode(v: CrossLiveView, now: number): 'wait' | 'cool' | 'item' | 'pending' | 'result' | 'paused' | 'over' {
   const runId = v.run.id;
@@ -268,7 +318,7 @@ function mode(v: CrossLiveView, now: number): 'wait' | 'cool' | 'item' | 'pendin
   if (phase === 'over') return 'over';
   if (resultOf(runId)) return 'result';
   if (phase === 'paused') return 'paused';
-  if (v.mine?.item) return 'item';
+  if (liveItem(v)) return 'item';
   // 沒有本機判定（例如答錯後重新整理）但伺服器說還在冷卻：倒數畫面由 mine.cool 重建，倒數完回到 wait 自動拿題
   return coolLeft(v.mine?.cool, now) > 0 ? 'cool' : 'wait';
 }
@@ -276,7 +326,22 @@ function mode(v: CrossLiveView, now: number): 'wait' | 'cool' | 'item' | 'pendin
 export function crossCardKey(v: CrossLiveView, now: number) {
   ensureScope(H.view());
   const it = shownItem(v);
-  return [v.run.id, mode(v, now), it?.id || '', v.run.team ? v.mine?.team || '?' : ''].join('|');
+  return [v.run.id, mode(v, now), it?.id || '', v.run.team ? v.mine?.team || '?' : '', v.pvp ? pvpKeyPart(v, now) : ''].join('|');
+}
+/**
+ * 紅藍對決的部分：選招的時候（沒有題目）效果、號令、警示一變就重畫；作答中只看角色、隊長、突發事件、署名（不打斷作答）。
+ */
+function pvpKeyPart(v: CrossLiveView, now: number) {
+  const pv = v.pvp!;
+  const l = crossPvpLive(v)!;
+  const s = pvpNow(l, now);
+  const m = mode(v, now);
+  const cur = s.surge?.cur;
+  const cooling = coolLeft(v.mine?.cool, now) > 0;
+  const left = cur ? pvpSurgeLeft(pv.run.config, s, H.seat()) : 0;
+  const surge = cur ? `${cur.i}:${left}${left === 0 ? JSON.stringify([pvpSurgeProgress(pv.run.config, cur), cur.by[String(H.seat())]?.bonus || 0]) : ''}` : '';
+  if (m === 'item' || m === 'pending') return [pv.mine?.role || '', pv.mine?.captain ? 'cap' : '', surge, pvpPhase(l, s, now), pv.run.sign[pv.mine?.team || 'red'] || ''].join(':');
+  return `${pvpCardKey({ ...pv, ...pvpViewClock(v) }, H.seat(), now)}:${cooling}:${surge}`;
 }
 /** 換題：本機狀態歸零。 */
 function syncLocal(it: CrossLiveItem | undefined) {
@@ -306,6 +371,7 @@ export function crossCardHtml(v: CrossLiveView, now: number): string {
   const m = mode(v, now);
   const it = shownItem(v);
   if (m === 'item') syncLocal(it);
+  if (v.pvp) return crossPvpCardHtml(v, now, m, it);
   const team = v.mine?.team;
   const tag = team ? `<span class="xl-team-tag ${team}" data-testid="xl-team">你是${DUEL_TEAM_NAME[team]}</span>` : '';
   const head = `<div class="xl-card-head"><h2>✚ 十字交乘對戰</h2>${tag}<span class="xl-clock small" data-xl="clock"></span></div><div class="xl-stats" data-testid="xl-stats"><span>分數 <b data-xl="score" data-testid="xl-score">0</b></span><span>連對 <b data-xl="streak" data-testid="xl-streak">0</b></span><span class="xl-stat-focus">重點 <b data-xl="level" data-testid="xl-level-now">${H.esc(mineFocusText(v.run, v.mine?.level ?? v.run.level))}</b></span><span>名次 <b data-xl="rank" data-testid="xl-rank">—</b></span><span>答對 <b data-xl="ratio" data-testid="xl-mine-ratio">0/0</b></span></div>${v.run.team ? ropeHtml(true) : ''}`;
@@ -321,7 +387,48 @@ export function crossCardHtml(v: CrossLiveView, now: number): string {
 function nextBtnHtml(label: string, disabled = false) {
   return `<button type="button" class="btn primary xl-big ${disabled ? 'xl-cooling' : ''}" data-action="xl-next" data-testid="xl-next" data-xl="next" data-label="${label}" ${disabled ? 'disabled' : ''}>${H.icon('next')}<span data-xl="next-label">${label}</span></button>`;
 }
-function questionHtml(it: CrossLiveItem, m: 'item' | 'pending' | 'result', cool = 0) {
+/** 學生：紅藍對決的作答卡（選角色 → 選一招拿題目 → 十字圖作答 → 出招）。 */
+function crossPvpCardHtml(v: CrossLiveView, now: number, m: ReturnType<typeof mode>, it: CrossLiveItem | undefined) {
+  const pv = v.pvp!;
+  const l = crossPvpLive(v)!;
+  const s = pvpNow(l, now);
+  const team = pv.mine?.team ?? v.mine?.team;
+  const role = pv.mine?.role;
+  const stats = `<div class="xl-stats" data-testid="xl-stats"><span>分數 <b data-xl="score" data-testid="xl-score">0</b></span><span>連對 <b data-xl="streak" data-testid="xl-streak">0</b></span><span>名次 <b data-xl="rank" data-testid="xl-rank">—</b></span><span>答對 <b data-xl="ratio" data-testid="xl-mine-ratio">0/0</b></span></div>`;
+  if (!team) return `<div class="xl-card pvp ${m}" data-testid="xl-card" data-mode="role"><div class="pvp-card" data-testid="pvp-card"><h2>⚔ 十字交乘紅藍對決</h2><p class="muted">選好角色就會分到隊伍。</p>${rolePicker(pv, 'red', false, 'xl-role')}</div></div>`;
+  const cur = s.surge?.cur;
+  const left = cur ? pvpSurgeLeft(pv.run.config, s, H.seat()) : 0;
+  const cool = coolLeft(v.mine?.cool, now);
+  const head = `<header class="pvp-card-head t-${team}"><span class="pvp-team-tag" data-testid="xl-team">${PVP_TEAM_NAME[team]}</span>${role ? `${pvpRoleSvg(team, role, 'tiny')}<b>${PVP_ROLE_NAME[team][role]}</b>` : ''}${pv.mine?.captain && m !== 'over' ? '<span class="pvp-cap" data-testid="pvp-captain-badge">👑 隊長</span>' : ''}</header>`;
+  const mini = `<div class="pvp-mini" id="pvp-mini" data-testid="pvp-mini">${pvpMiniHtml(l, team, now)}</div>`;
+  const banner = cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做「${CROSS_KIND_LEVEL[cur.kind]}」，${left ? `你還有 <b>${left}</b> 題` : '這一題是<b>加分題</b>（答對只加你的星星 ✨）'}</div>` : '';
+  // 做完 2 題：已計分，繼續做同一類的加分題賺星星（不影響隊伍）
+  const done = cur ? pvpSurgeBonusHtml(pv.run.config, cur, team, H.seat()) : '';
+  const moves = () => {
+    const html = movesHtml(pv, l, s, team, role, 'xl-move', !!cur && left === 0);
+    return cool > 0 ? html.replace(/<button /g, '<button disabled ') : html;
+  };
+  const coolText = `<p class="xl-cool" data-xl="cool" data-testid="xl-cool" role="status" ${cool > 0 ? '' : 'hidden'}>答錯了，<b data-xl="cool-n" data-testid="xl-cool-n">${Math.max(1, cool)}</b> 秒後再出招</p>`;
+  // 判定畫面裡已經有「答錯了，N 秒後再試」（verdictHtml），不重複
+  const pick = (withCool = true) => `${cur && left === 0 ? `${done}<h3 class="pvp-h">加分題</h3>` : '<h3 class="pvp-h">選下一招</h3>'}${withCool ? coolText : ''}${moves()}`;
+  let body = '',
+    mode2: string = m;
+  if (m === 'over') {
+    const res = pv.results?.[0];
+    body = `<div class="xl-over pvp-end-card" data-testid="xl-over"><h3 data-testid="pvp-my-result">${H.esc(winnerText(v))}</h3><p>你答對 <b>${v.mine?.correct || 0}</b> 題（作答 ${v.mine?.attempts || 0} 題）${res ? `・戰鬥貢獻 <b>${res.score}</b> 分${res.stats.stars ? `・★×${res.stats.stars}` : ''}${res.stats.bonus ? `・加分題 ✨×${res.stats.bonus}` : ''}${res.stats.challenge ? '・挑戰成功' : ''}` : ''}。</p>${pvpRanksHtml(l, 'compact')}</div>`;
+  } else if (m === 'paused') body = `<div class="xl-over" data-testid="xl-paused"><h3>老師暫停中</h3><p>等老師按「繼續」。</p></div>`;
+  else if (!role) {
+    body = rolePicker(pv, team, false, 'xl-role');
+    mode2 = 'role';
+  } else if (it && (m === 'item' || m === 'pending' || m === 'result')) body = `${m === 'result' && cur && left === 0 ? '' : banner}${questionHtml(it, m, cool, m === 'result' ? pick(false) : undefined)}`;
+  else {
+    body = `${banner}${pick()}${cur ? '' : rolePicker(pv, team, true, 'xl-role')}`;
+    mode2 = 'pick';
+  }
+  const captain = pv.mine?.captain && m !== 'over' && m !== 'paused' ? captainHtml(pv, s, team, 'xl') : '';
+  return `<div class="xl-card pvp t-${team} ${m} ${cur ? 'surge' : ''}" data-testid="xl-card" data-mode="${mode2}">${head}${mini}${stats}${body}${captain}</div>`;
+}
+function questionHtml(it: CrossLiveItem, m: 'item' | 'pending' | 'result', cool = 0, after?: string) {
   const res = m === 'result' ? crossLocal.result : null;
   const placed = res ? res.placed : crossLocal.placed;
   const k = res ? res.k : crossLocal.k;
@@ -343,7 +450,7 @@ function questionHtml(it: CrossLiveItem, m: 'item' | 'pending' | 'result', cool 
   // 答錯後的冷卻：「下一題」先停用並倒數（中性的灰色，不是錯誤訊息），updateCrossCard 每 0.5 秒更新
   const action =
     m === 'result'
-      ? nextBtnHtml('下一題')
+      ? (after ?? nextBtnHtml('下一題'))
       : `<button type="button" class="btn primary xl-big xl-submit" data-action="xl-submit" data-testid="xl-submit" ${m !== 'item' ? 'disabled' : ''}>${H.icon('check')}<span>${m === 'pending' ? '判定中…' : '送出'}</span></button>`;
   return `<div class="xl-q" data-testid="xl-question" data-item="${H.esc(it.id)}"><span class="xl-lvtag" data-testid="xl-item-focus" data-level="${it.level}">${focusLabelHtml(crossLevelLabel(it.level))}</span><div class="xl-poly" data-testid="xl-poly" data-a="${it.poly.a}" data-b="${it.poly.b}" data-c="${it.poly.c}">${H.tex(polyTex(it.poly))}</div>${kText ? `<div class="xl-inner">＝ ${H.esc(kText)}(　　)(　　)</div>` : ''}</div>${kStep}${signStepHtml}<div class="xl-work ${lockedK ? 'locked' : ''}" data-xl="work"><div class="xl-cross" data-testid="xl-cross"><div class="xl-colhead">x 係數</div><div></div><div class="xl-colhead">常數</div>${lead('lead0')}<svg class="xl-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="6" y1="10" x2="94" y2="90"/><line x1="6" y1="90" x2="94" y2="10"/></svg>${lead('const0')}${lead('lead1')}${lead('const1')}</div>${lockedK ? `<div class="xl-lock">${k === null ? '先選公因數' : '先選「提出負號」'}</div>` : ''}</div><div class="xl-tray ${lockedK ? 'locked' : ''}" data-xl="tray" data-testid="xl-tray">${lockedK ? '<span class="xl-tray-wait" data-testid="xl-tray-wait">完成上面的步驟後才會出現卡片</span>' : it.cards.map((c) => trayCardHtml(it, c.id, placed, m)).join('')}</div>${verdict}<div class="xl-actions">${action}</div>`;
 }
@@ -385,7 +492,17 @@ export function updateCrossCard(root: HTMLElement, v: CrossLiveView, now: number
   set('ratio', `${mine?.correct ?? 0}/${mine?.attempts ?? 0}`);
   const left = leftNow(v, now);
   set('clock', left === null ? '' : clock(left));
-  if (v.run.team) updateRope(root, v);
+  if (v.run.team && !v.pvp) updateRope(root, v);
+  const mini = root.querySelector<HTMLElement>('#pvp-mini');
+  const l = crossPvpLive(v);
+  const team = v.pvp?.mine?.team;
+  if (mini && l && team) {
+    const html = pvpMiniHtml(l, team, now);
+    if (mini.dataset.h !== html) {
+      mini.dataset.h = html;
+      mini.innerHTML = html;
+    }
+  }
   const next = root.querySelector<HTMLButtonElement>('[data-xl="next"]');
   if (next) {
     const wait = mine?.cool ? Math.ceil((mine.cool - now) / 1000) : 0;
@@ -411,7 +528,9 @@ export function maybeSettle(v: SessionView | null, teacher: boolean) {
   if (!v || !cv || cv.run.endedAt || cv.run.pausedAt || !cv.run.deadline) return;
   const now = H.serverTime();
   const delay = teacher ? 300 : 800 + settleJitter;
-  if (now < cv.run.deadline + delay) return;
+  // 紅藍對決：大螢幕已經算出勝負（例如大招落下打倒城堡）就請伺服器結算，不等到時限（學生端靠伺服器 alarm）
+  const decided = teacher && !!cv.pvp && !!pvpNow(crossPvpLive(cv)!, now).result;
+  if (now < cv.run.deadline + delay && !decided) return;
   if (crossLocal.settle.run === cv.run.id && Date.now() - crossLocal.settle.at < 3000) return;
   crossLocal.settle = { run: cv.run.id, at: Date.now() };
   void H.api(`/sessions/${v.session.id}/cross`, 'POST', { runId: cv.run.id, op: 'settle' })
@@ -505,6 +624,32 @@ export async function crossAct(act: string, el: HTMLElement, renderCard: () => v
     renderCard();
     return true;
   }
+  if (act === 'xl-move') {
+    // 紅藍對決：選一招 → 拿那一級（L1／L2／L3）的題目
+    if (cv.mine?.cool && H.serverTime() < cv.mine.cool) return true;
+    await fetchNext(false, el.dataset.kind as PvpKind);
+    renderCard();
+    return true;
+  }
+  if (act === 'xl-role' || act === 'xl-order' || act === 'xl-sign') {
+    const path = `/sessions/${v.session.id}/cross`;
+    try {
+      if (act === 'xl-role') await H.api(path, 'POST', { runId: cv.run.id, op: 'role', role: el.dataset.role });
+      else if (act === 'xl-order') {
+        await H.api(path, 'POST', { runId: cv.run.id, op: 'order', kind: el.dataset.kind });
+        H.toast('號令已送出！隊友的按鈕會發光');
+      } else {
+        const input = document.querySelector<HTMLInputElement>('#pvp-sign-input');
+        const r = await H.api<{ sign: string }>(path, 'POST', { runId: cv.run.id, op: 'sign', sign: input?.value || '' });
+        if (input) input.value = '';
+        H.toast(r.sign ? `署名：「${r.sign}」` : '署名已清除');
+      }
+    } catch (e) {
+      H.toast((e as Error).message, (e as { status?: number }).status !== 429);
+    }
+    H.resync();
+    return true;
+  }
   if (act === 'xl-submit') {
     await submit(renderCard);
     return true;
@@ -516,7 +661,7 @@ const blankMine = (level: CrossLevel): NonNullable<CrossLiveView['mine']> => ({ 
  * 拿題目（沒有題目時自動呼叫；同一時間只送一次）。auto＝自動拿題（被限速時不跳訊息）。
  * 回應的防護：世代（換頁、換課、換場就丟掉）＋revision（比已知的舊就不裝題目）＋題目 ID（已經送出的題目不再裝回去）。
  */
-export async function fetchNext(auto = false) {
+export async function fetchNext(auto = false, kind?: PvpKind) {
   const v = liveCross();
   if (!v || crossLocal.fetching) return;
   const cv = v.cross!;
@@ -527,12 +672,13 @@ export async function fetchNext(auto = false) {
     session = v.session.id,
     run = cv.run.id;
   try {
-    const r = await H.api<{ item: CrossLiveItem; revision: number; team?: DuelTeam }>(`/sessions/${session}/cross`, 'POST', { runId: run, op: 'next' });
+    const r = await H.api<{ item: CrossLiveItem; revision: number; team?: DuelTeam }>(`/sessions/${session}/cross`, 'POST', { runId: run, op: 'next', ...(kind ? { kind } : {}) });
     const now = H.view();
     ensureScope(now);
     if (gen !== crossLocal.gen || now?.session.id !== session || now.cross?.run.id !== run) return;
     const mine = now.cross.mine || blankMine(cv.run.level);
-    if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id)) {
+    const ended = r.item.sg !== undefined && !!now.cross.pvp && !!pvpNow(crossPvpLive(now.cross)!, H.serverTime()).surge?.done.some((d) => d.i === r.item.sg);
+    if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id) && !ended) {
       crossLocal.revision = r.revision;
       now.cross.mine = { ...mine, item: r.item, ...(r.team ? { team: r.team } : {}) };
     }
@@ -632,6 +778,9 @@ export function mergeCrossPush(next: SessionView, prev: SessionView | null) {
     else delete next.cross.mine.item;
   }
   if (next.cross.mine?.item && crossLocal.done.has(next.cross.mine.item.id)) delete next.cross.mine.item;
+  // 紅藍對決：上一次突發事件中拿的題（事件已經結算）不留，回到選招
+  const it = next.cross.mine?.item;
+  if (it?.sg !== undefined && next.cross.pvp?.state.surge?.done.some((d) => d.i === it.sg)) delete next.cross.mine!.item;
 }
 /** 換一場、換課、換頁（或收起）：清掉上一個範圍的本機狀態；世代加一，舊請求的回應一律丟掉。 */
 export function resetCrossLocal(scope = '') {

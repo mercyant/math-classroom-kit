@@ -144,7 +144,7 @@ function assertNoLeak(seen: { at: number; text: string; url: string }[], before:
   }
 }
 
-test('live cross battle: teacher starts with tug-of-war, two iPads get different items, pending → official result, leaderboard and rope update, no jump, no leak', async ({ browser }) => {
+test('live cross battle: two iPads get different items, pending → official result, leaderboard updates, no jump, no leak', async ({ browser }) => {
   test.setTimeout(150_000);
   const teacher = await surface(browser, 1440, 900);
   const tp = teacher.page;
@@ -153,17 +153,15 @@ test('live cross battle: teacher starts with tug-of-war, two iPads get different
   const A = await student(browser, 31);
   const B = await student(browser, 32);
 
-  // 十字交乘對戰頁 →「x² 係數為 1」＋自動進到下一個重點、紅藍拔河、門檻 800 → 開始
+  // 十字交乘對戰頁 →「x² 係數為 1」＋自動進到下一個重點 → 開始（紅藍對決另見 cross-pvp.spec.ts）
   await openCrossPage(tp);
   await expect(tp.getByTestId('xl-panel')).toBeVisible();
   await tp.getByTestId('xl-focus-a1').click();
   await tp.getByTestId('xl-focus-escalate').check();
-  await tp.getByTestId('xl-team').check();
-  await tp.locator('#xl-margin').selectOption('800');
+  await tp.getByTestId('xl-team').uncheck();
   await tp.getByTestId('xl-start').click();
   await expect(tp.getByTestId('xl-board')).toBeVisible();
   await expect(tp.getByTestId('xl-status')).toHaveText('進行中');
-  await expect(tp.getByTestId('xl-rope')).toBeVisible();
 
   // 學生自動切到作答區、自動拿到題目；兩人的題目不同、隊伍不同
   for (const s of [A, B]) {
@@ -174,10 +172,7 @@ test('live cross battle: teacher starts with tug-of-war, two iPads get different
   const sa = await solve(A.page);
   const sb = await solve(B.page);
   expect(JSON.stringify(sa.poly)).not.toBe(JSON.stringify(sb.poly));
-  const teams = await Promise.all([A, B].map((s) => s.page.getByTestId('xl-team').textContent()));
-  expect(new Set(teams).size).toBe(2);
   await shot(A.page, 'student-ipad-question');
-  await expect(tp.getByTestId('xl-knot')).toHaveAttribute('data-pos', '0.000');
 
   // B 的畫面：在題目上做記號、記下捲動位置（A 得分時不能重畫、不能跳）
   const markB = async () =>
@@ -215,21 +210,16 @@ test('live cross battle: teacher starts with tug-of-war, two iPads get different
   await expect(A.page.getByTestId('xl-answer')).toBeVisible();
   await expect(A.page.getByTestId('xl-score')).not.toHaveText('0');
   await expect(A.page.getByTestId('xl-streak')).toHaveText('1');
-  await expect(A.page.locator('[data-xl="red-total"], [data-xl="blue-total"]').filter({ hasText: /^[1-9]\d* 分/ })).toHaveCount(1);
   await A.page.waitForTimeout(800);
   await shot(A.page, 'student-correct');
   await A.page.unroute('**/api/sessions/*/cross');
 
-  // 大螢幕：排行第一是 A，答對／作答 1 / 1；繩結往 A 的隊伍移動
+  // 大螢幕：排行第一是 A，答對／作答 1 / 1
   await expect(tp.getByTestId('xl-rows').locator('li').first()).toHaveAttribute('data-seat', '31');
   await expect(tp.getByTestId('xl-ratio')).toHaveText('1 / 1');
-  const aTeam = teams[0]!.includes('紅') ? 'red' : 'blue';
-  const knotPos = async () => Number(await tp.getByTestId('xl-knot').getAttribute('data-pos'));
-  await expect.poll(async () => (aTeam === 'red' ? (await knotPos()) < 0 : (await knotPos()) > 0)).toBe(true);
-  const pos1 = await knotPos();
 
-  // B：拔河的分數更新了，但題目、卡片匣沒有重畫，捲動沒變，已放的卡還在
-  await expect(B.page.locator('[data-xl="red-total"], [data-xl="blue-total"]').filter({ hasText: /^[1-9]\d* 分/ })).toHaveCount(1);
+  // B：A 得分後名次更新了，但題目、卡片匣沒有重畫，捲動沒變，已放的卡還在
+  await expect(B.page.getByTestId('xl-rank')).toHaveText('2 / 2');
   const after = await B.page.evaluate(() => {
     const q = document.querySelector('[data-testid="xl-question"]') as HTMLElement & { _mark?: number };
     const sc = document.querySelector('.panel-col .panel-scroll') as HTMLElement | null;
@@ -265,7 +255,7 @@ test('live cross battle: teacher starts with tug-of-war, two iPads get different
   await tp.getByTestId('xl-reveal-31-1').click();
   await expect(tp.getByTestId('xl-revealed').first()).toBeVisible();
 
-  // A 再答對兩題：拔河繼續往 A 那邊、連對 3
+  // A 再答對兩題：連對 3
   for (let i = 0; i < 2; i++) {
     await A.page.getByTestId('xl-next').tap();
     await expect(A.page.getByTestId('xl-card')).toHaveAttribute('data-mode', 'item');
@@ -276,15 +266,12 @@ test('live cross battle: teacher starts with tug-of-war, two iPads get different
   }
   await expect(A.page.getByTestId('xl-streak')).toHaveText('3');
   await expect(A.page.getByTestId('xl-flash')).toContainText('進到「x² 係數不為 1」');
-  await expect.poll(async () => Math.abs(Number(await tp.getByTestId('xl-knot').getAttribute('data-pos')))).toBeGreaterThan(Math.abs(pos1));
   await A.page.getByTestId('xl-next').tap();
   await expect(A.page.getByTestId('xl-level-now')).toHaveText('x² 係數不為 1');
   await expect(A.page.getByTestId('xl-item-focus')).toHaveAttribute('data-level', '2');
   await expect(A.page.locator('.xl-card-btn')).toHaveCount(6);
   await expect(tp.getByTestId('xl-ratio')).toHaveText('3 / 4');
-  await expect(B.page.locator('[data-xl="red-total"], [data-xl="blue-total"]').filter({ hasText: /^[1-9]\d* 分/ })).toHaveCount(1);
-  await tp.waitForTimeout(800); // 繩結動畫跑完再截圖
-  await shot(tp, 'team-tug-of-war');
+  await shot(tp, 'teacher-board-3-of-4');
 
   // 暫停：學生看到暫停中；繼續後回到題目
   await tp.getByTestId('xl-pause').click();
