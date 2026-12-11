@@ -57,7 +57,7 @@ import QRCode from 'qrcode';
 import { crossGameCardHtml, focusOptionHtml, renderCrossBoard } from './cross-board';
 import { crossDuelGameCardHtml, renderCrossDuel } from './cross-duel';
 import { quadDuelGameCardHtml, renderQuadDuel } from './quad-duel';
-import { crossAct, crossBoardHtml, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
+import { crossAct, crossBoardHtml, updateCrossPvpBoard, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
 import { crossFocusById, isCrossFocus, type CrossFocusId } from '../shared/game-focus';
 import { homeworkAction, initHomeworkUi, leaveStudentSheet, openPlan, renderHomeworkDetail, renderHomeworkList, renderLearning, renderStudentSheet, studentHomeworkHtml } from './homework';
 import { initWorkshopUi, leaveStudentWorkshop, leaveWorkshop, workshopRouteChanged, renderStudentWorkshop, renderWorkshop, resetWorkshop, studentWorkshopHtml, workshopAction } from './workshop';
@@ -2089,7 +2089,7 @@ setInterval(() => {
   if (view?.duel && view.session.duel) refreshDuel();
 }, 250);
 /* ───────────── 十字交乘・全班連線對戰 ───────────── */
-initCrossLive({ esc, btn, icon, tex, serverTime, api: (path, method, body) => api(path, method, body), view: () => view, route: () => routeVersion, toast: (m, e) => toast(m, e), resync: () => void refreshSession(), playCorrect });
+initCrossLive({ esc, btn, icon, tex, serverTime, api: (path, method, body) => api(path, method, body), view: () => view, route: () => routeVersion, toast: (m, e) => toast(m, e), resync: () => void refreshSession(), playCorrect, seat: () => user?.seat ?? 0 });
 let crossPanelKeyNow = '';
 /** 十字交乘對戰頁上老師改選、還沒開戰的重點（課堂 ID:頁面 ID → 重點）。 */
 const crossPageFocus = new Map<string, CrossFocusId>();
@@ -2121,7 +2121,8 @@ function refreshCross() {
   if (user.role === 'teacher') {
     const host = document.querySelector<HTMLElement>('#cross-live-host');
     if (host) {
-      if (cv) {
+      if (cv?.pvp) updateCrossPvpBoard(host, cv, now, patchHtml);
+      else if (cv) {
         if (!host.querySelector('[data-testid="xl-board"]')) host.innerHTML = crossBoardHtml();
         updateCrossBoard(host.firstElementChild as HTMLElement, cv, now);
       } else if (host.innerHTML) host.innerHTML = '';
@@ -2153,7 +2154,8 @@ async function crossAction(act: string, el: HTMLElement): Promise<boolean> {
     case 'xl-game-start': {
       const id = val<HTMLSelectElement>('xl-game-session')?.value;
       if (!id) return true;
-      await api(`/sessions/${id}/control`, 'POST', { action: 'cross-start', ...crossFocusValue('xl-game-focus'), team: !!val<HTMLInputElement>('xl-game-team')?.checked, seconds: 0 });
+      const team = !!val<HTMLInputElement>('xl-game-team')?.checked;
+      await api(`/sessions/${id}/control`, 'POST', { action: 'cross-start', ...crossFocusValue('xl-game-focus'), team, ...(team ? { pvp: true, seconds: 300 } : { seconds: 0 }) });
       navigate(`/session/${id}`);
       return true;
     }
@@ -2167,9 +2169,20 @@ async function crossAction(act: string, el: HTMLElement): Promise<boolean> {
       prefs.set('xlMargin', margin);
       prefs.set('xlTeam', team);
       prefs.set('xlEscalate', escalate);
-      await control('cross-start', { focus, escalate, seconds, margin, team });
+      // 勾「紅藍對決」：開紅藍對決（取代拔河）
+      await control('cross-start', { focus, escalate, seconds, margin, team, ...(team ? { pvp: true } : {}) });
       return true;
     }
+    case 'xl-pvp-surge':
+    case 'xl-pvp-sign-clear':
+      await control(act.replace('xl-', 'cross-'));
+      return true;
+    case 'xl-pvp-captain-next':
+      await control('cross-pvp-captain-next', { team: el.dataset.team });
+      return true;
+    case 'xl-pvp-team':
+      await control('cross-pvp-team', { seat: Number(el.dataset.seat), team: el.dataset.team });
+      return true;
     case 'xl-pause':
     case 'xl-resume':
       await control('cross-pause', { value: act === 'xl-pause' });

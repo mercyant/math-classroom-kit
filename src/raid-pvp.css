@@ -854,3 +854,11 @@
     grid-row: 2;
   }
 }
+
+/* 十字交乘紅藍對決：判定之後的「選下一招」整排（不和判定擠在同一列） */
+.xl-card.pvp .xl-actions {
+  display: block;
+}
+.xl-card.pvp .pvp-card-head {
+  margin-bottom: 8px;
+}

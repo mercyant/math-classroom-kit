@@ -1,6 +1,8 @@
 // 十字交乘・全班連線對戰（伺服器）：每位同學各自的題目（伺服器出題、伺服器判定）、計分、自動升級、紅藍拔河。
 // 出題與判定用 shared/cross.ts（和老師大板同一套）；答案只在伺服器（StoredSession.crossPlay），不進 session 物件。
-import type { CrossLiveItem, CrossLiveResult, CrossLiveRow, CrossLiveView, CrossRun, User } from '../shared/types';
+import type { CrossLiveItem, CrossLiveResult, CrossLiveRow, CrossLiveView, CrossRun, PvpRun, PvpView, User } from '../shared/types';
+import { pvpLimit, pvpMaxMs, pvpReplay, type PvpKind, type PvpState } from '../shared/raid-pvp';
+import { pvpJoin, pvpView, type PvpBattle, type PvpPlay } from './raid-pvp';
 import { CROSS_K_OPTIONS as SHARED_K_OPTIONS, crossItem, crossJudge, crossKAccepted, crossKOptions, crossNeedsSign, crossSeed, crossSignOptions, crossSignSalt, factoredTex, polyTex, type CrossCard, type CrossItem, type CrossLevel, type CrossSlot } from '../shared/cross';
 import { CROSS_LEVEL_FOCUS, crossLevelLabel, crossRunFocus } from '../shared/game-focus';
 import { DUEL_TEAMS, type DuelTeam } from '../shared/duel';
@@ -63,6 +65,8 @@ export interface CrossPlay {
   dropped?: number;
   /** 舊場次封存（crossPrune）：只留每人的總計，逐題紀錄與最近題目都清掉。 */
   archived?: boolean;
+  /** 紅藍對決：戰況動作（作答、號令、突發事件）與每個座號的角色。 */
+  pvp?: PvpPlay;
 }
 export interface CrossStore {
   crossRuns?: CrossRun[];
@@ -148,8 +152,10 @@ export const crossSize = (run: CrossRun): Record<DuelTeam, number> => {
   for (const t of Object.values(run.teams)) size[t]++;
   return size;
 };
-/** 之後才加入：分到人少的一隊（一樣多就隨機）。 */
+/** 之後才加入：分到人少的一隊（一樣多就隨機）。紅藍對決另外排進隊長名單。 */
 export function crossJoin(run: CrossRun, seat: number): DuelTeam {
+  const b = crossBattle(run);
+  if (b) return pvpJoin(b, seat);
   const key = String(seat);
   if (!run.teams[key]) {
     const n = crossSize(run);
@@ -210,8 +216,17 @@ export function crossCheckOver(run: CrossRun, store: CrossStore, now: number): b
   if (run.endedAt) return true;
   if (crossExpired(run, now)) {
     run.endedAt = run.deadline!;
-    run.winner = run.team ? crossLeader(run, store) : null;
+    run.winner = crossWinner(run, store, now);
     return true;
+  }
+  if (run.pvp) {
+    // 紅藍對決：城堡打到 0、或戰鬥時間用完（突發事件的時間不算）就結束
+    const st = crossPvpState(run, store, now);
+    if (st.result) {
+      run.endedAt = now - Math.max(0, crossPvpElapsed(run, now) - st.t);
+      run.winner = st.result;
+      return true;
+    }
   }
   return false;
 }
@@ -241,7 +256,7 @@ export function crossLeader(run: CrossRun, store: CrossStore): DuelTeam | 'draw'
 }
 /** 拔河提前分出勝負：兩隊都要有人，平均分差 ≥ 門檻。 */
 export function crossMarginWinner(run: CrossRun, store: CrossStore): DuelTeam | null {
-  if (!run.team) return null;
+  if (!run.team || run.pvp) return null;
   const { size, gap, scale } = crossAvgGap(run, store);
   if (!size.red || !size.blue || Math.abs(gap) < run.margin * scale) return null;
   return gap > 0 ? 'red' : 'blue';
@@ -252,19 +267,66 @@ export function crossLeft(run: CrossRun, now: number) {
   return Math.max(0, run.deadline - (run.endedAt ?? run.pausedAt ?? now));
 }
 
+/* ───────── 紅藍對決（取代拔河）：L1＝普攻、L2＝護盾、L3＝大招；戰況規則、分隊、號令、署名和課堂的紅藍魔王對決共用 ───────── */
+export const CROSS_PVP_LEVEL: Record<PvpKind, CrossLevel> = { attack: 1, shield: 2, ultimate: 3 };
+export const CROSS_LEVEL_KIND: Record<CrossLevel, PvpKind> = { 1: 'attack', 2: 'shield', 3: 'ultimate' };
+/** 訊息裡的說法：重點的名稱（畫面上不寫 L1／L2／L3）。 */
+export const CROSS_PVP_NAME: Record<PvpKind, string> = { attack: `「${crossLevelLabel(1)}」`, shield: `「${crossLevelLabel(2)}」`, ultimate: `「${crossLevelLabel(3)}」` };
+/** 分隊、隊長名單、署名（和 run 是同一份物件：改了就是改 run）。 */
+export function crossBattle(run: CrossRun): PvpBattle | null {
+  return run.pvp ? { ...run.pvp, teams: run.teams } : null;
+}
+/** 戰鬥時鐘（毫秒）：deadline＝開始＋pvpMaxMs（暫停會往後延），所以＝pvpMaxMs − 剩餘時間。結束、暫停時停住。 */
+export function crossPvpElapsed(run: CrossRun, now: number): number {
+  if (!run.pvp) return 0;
+  return pvpMaxMs(run.pvp.config) - (crossLeft(run, now) ?? 0);
+}
+export function crossPvpPlay(store: CrossStore, run: CrossRun): PvpPlay {
+  return (crossPlayOf(store, run).pvp ||= { actions: [], seats: {} });
+}
+export function crossPvpState(run: CrossRun, store: CrossStore, now: number): PvpState {
+  return pvpReplay(run.pvp!.config, store.crossPlay?.[run.id]?.pvp?.actions || [], Math.max(0, crossPvpElapsed(run, now)));
+}
+/** 勝負：紅藍對決看戰況（打到 0 或時間到比血量；老師提前結束不分勝負＝平手）；舊的拔河看平均分；沒分隊是 null。 */
+export function crossWinner(run: CrossRun, store: CrossStore, now: number): DuelTeam | 'draw' | null {
+  if (!run.team) return null;
+  if (run.pvp) return crossPvpState(run, store, now).result ?? 'draw';
+  return crossLeader(run, store);
+}
+/** 紅藍對決什麼時候會結束（伺服器時間，排 alarm 用）：突發事件中等事件結束，其他等戰鬥時間用完；事件會讓它往後延，到時再排一次。 */
+export function crossPvpDue(run: CrossRun, store: CrossStore, now: number): number | null {
+  if (!run.pvp || run.endedAt || run.pausedAt) return null;
+  const s = crossPvpState(run, store, now);
+  if (s.result) return now;
+  const target = s.surge?.cur ? s.surge.cur.end : pvpLimit(run.pvp.config, s);
+  return now + Math.max(0, target - crossPvpElapsed(run, now));
+}
+/**
+ * 紅藍對決的畫面資料：和課堂的紅藍魔王對決同一份（pvpView），run 換算成「開始時間＝現在 − 戰鬥時鐘」；
+ * 題目不從這裡給（十字交乘的題目在 mine.item）。
+ */
+export function crossPvpView(run: CrossRun, store: CrossStore, user: User, now: number): PvpView | undefined {
+  if (!run.pvp) return undefined;
+  const elapsed = Math.max(0, crossPvpElapsed(run, now));
+  const fake: PvpRun = { id: run.id, startedAt: now - elapsed, seconds: run.seconds, ...(run.endedAt ? { endedAt: now } : {}), config: run.pvp.config, teams: run.teams, roster: run.pvp.roster, shift: run.pvp.shift, sign: run.pvp.sign };
+  const play = store.crossPlay?.[run.id]?.pvp;
+  return { ...pvpView(undefined, fake, { pvpPlay: play ? { [run.id]: play } : {} }, user, now), title: '十字交乘' };
+}
+
 /**
  * 出下一題：同一場不和自己最近做過的、也不和同學目前的題目重複（題目數字每個人都不一樣）。
  * 混合：這一題出哪個重點由這一場獨立的混合秘密決定（crossMixOrder：每 3 題三種各一）；
  * 題目數字照舊只用出題種子（base），兩者互不相關。
  */
-export function issueItem(run: CrossRun, store: CrossStore, seatNo: number, now: number): CrossSeat {
+export function issueItem(run: CrossRun, store: CrossStore, seatNo: number, now: number, force?: CrossLevel): CrossSeat {
   const play = crossPlayOf(store, run);
   const seat = seatOf(store, run, seatNo);
   const others = new Set<string>();
   for (const [k, x] of Object.entries(play.seats)) if (k !== String(seatNo) && x.cur) others.add(crossItem(x.cur.seed, x.cur.level).key);
   const mine = new Set(seat.past.map((p) => p.key));
   const base = (play.secret ^ Math.imul(seatNo, 0x27d4eb2d)) >>> 0;
-  if (crossRunFocus(run) === 'mix') {
+  if (force) seat.level = force; // 紅藍對決：選的招決定等級（L1／L2／L3）
+  else if (crossRunFocus(run) === 'mix') {
     const m = seat.m || 0;
     seat.level = crossMixOrder(crossMixKey(play), run.id, seatNo, Math.floor(m / 3))[m % 3];
     seat.m = m + 1;
@@ -378,7 +440,7 @@ export function submitCross(run: CrossRun, store: CrossStore, seatNo: number, bo
   }
   let levelUp = false;
   // 預設固定在老師選的重點（lock）；勾了「自動進到下一個重點」才前進；混合不前進（每題由伺服器決定）
-  if (ok && !run.lock && crossRunFocus(run) !== 'mix' && seat.run >= CROSS_LIVE_STREAK && seat.level < 3) {
+  if (ok && !run.pvp && !run.lock && crossRunFocus(run) !== 'mix' && seat.run >= CROSS_LIVE_STREAK && seat.level < 3) {
     seat.level = (seat.level + 1) as CrossLevel;
     seat.run = 0;
     levelUp = true;
@@ -433,10 +495,11 @@ export function crossRows(run: CrossRun, store: CrossStore): CrossLiveRow[] {
 /** 老師：排行、全班答對／作答數、兩隊、最近送出的題目（只有原式，因式分解要按「公布」）。學生：自己的狀態、題目、兩隊總分與名次。 */
 export function crossView(stored: CrossRun, store: CrossStore, user: User, now: number): CrossLiveView {
   // 唯讀：時間到了但還沒結算（alarm／settle 還沒跑到）時，畫面先當作結束顯示，不改保存的資料
-  const run: CrossRun = !stored.endedAt && crossExpired(stored, now) ? { ...stored, endedAt: stored.deadline!, winner: stored.team ? crossLeader(stored, store) : null } : stored;
+  const run: CrossRun = !stored.endedAt && crossExpired(stored, now) ? { ...stored, endedAt: stored.deadline!, winner: crossWinner(stored, store, now) } : stored;
   const rows = crossRows(run, store);
   const teams = run.team ? crossTeams(run, store) : undefined;
-  const base = { run: { ...run, teams: { ...run.teams } }, left: crossLeft(run, now), ...(teams ? { teams } : {}) };
+  const pvp = crossPvpView(run, store, user, now);
+  const base = { run: { ...run, teams: { ...run.teams } }, left: crossLeft(run, now), ...(teams ? { teams } : {}), ...(pvp ? { pvp } : {}) };
   if (user.role === 'teacher') {
     // 最近送出：送出紀錄的最後 8 筆；「公布」用題目 ID（不會變）
     const recent: CrossLiveView['recent'] = (store.crossPlay?.[run.id]?.log || [])
@@ -508,6 +571,7 @@ export function crossPrune(store: CrossStore) {
       delete x.cool;
       delete x.wrong;
     }
+    delete play.pvp; // 紅藍對決的戰況動作也不留（每人總計照留）
     play.archived = true;
   }
   // 沒有場次紀錄的對戰狀態（不該有）：一起清掉

@@ -941,11 +941,16 @@ export interface CrossRun {
   deadline: number | null;
   pausedAt: number | null;
   endedAt?: number;
-  /** 紅藍拔河：開著才分隊；兩隊平均分差到 margin 就獲勝。 */
+  /** 分隊：開著才分紅藍兩隊。有 pvp 的場次是「紅藍對決」（L1＝普攻、L2＝護盾、L3＝大招）；沒有 pvp 的舊場次是拔河（兩隊平均分差到 margin 就獲勝）。 */
   team: boolean;
   margin: number;
   teams: Record<string, DuelTeam>;
   winner: DuelTeam | 'draw' | null;
+  /**
+   * 紅藍對決（取代拔河，2026-12-11 起勾「紅藍對決」開的場次才有）：戰況設定、隊長名單與輪替、署名。
+   * 戰鬥時鐘＝pvpMaxMs(config) − 剩餘時間（deadline 設成開始＋pvpMaxMs，老師暫停照舊往後延）。
+   */
+  pvp?: Pick<PvpRun, 'config' | 'roster' | 'shift' | 'sign'>;
 }
 /** 學生的一題：原式、卡片（正解＋干擾卡，順序打亂）、左欄是否固定、L3 公因數選項。不含答案。 */
 export interface CrossLiveItem {
@@ -1009,6 +1014,8 @@ export interface CrossLiveView {
   recent?: { seat: number; id: string; n: number; ok: boolean; points: number; at: number; level: CrossLevel; poly: string }[];
   /** 學生：自己的分數、連對、等級、冷卻、名次與目前這一題。 */
   mine?: CrossLiveMine & { team?: DuelTeam; rank?: number; players: number; item?: CrossLiveItem };
+  /** 紅藍對決的戰況、角色、隊長、排行榜（和課堂的紅藍魔王對決同一份畫面資料；run 是換算好的戰鬥時鐘）。 */
+  pvp?: PvpView;
 }
 
 /* ───────────── 學習紀錄與回家作業 ───────────── */
