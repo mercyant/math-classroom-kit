@@ -1,0 +1,94 @@
+// 紅藍魔王對決學生的操作（選角色、選招抽題、作答、隊長號令、署名）：送伺服器、回應回來後改本機畫面。
+// 相依的東西由 initPvpAct 注入（和 src/raid-act.ts 同一個做法）。
+import type { PvpView } from '../shared/types';
+import { pvpBusy, pvpFlashHtml, pvpLocal, type PvpAnswerResult } from './raid-pvp-ui';
+
+type Mine = NonNullable<PvpView['mine']>;
+type Question = NonNullable<Mine['question']>;
+export interface PvpActDeps {
+  api<T>(path: string, method: string, body: unknown): Promise<T>;
+  view(): { session: { id: string }; pvp?: PvpView } | null | undefined;
+  route(): number;
+  refresh(): void;
+  resync(): void;
+  toast(message: string, error?: boolean): void;
+  playCorrect(): void;
+}
+let D: PvpActDeps;
+export function initPvpAct(d: PvpActDeps) {
+  D = d;
+}
+
+export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
+  const view0 = D.view();
+  const v = view0?.pvp;
+  if (!v || !view0 || pvpBusy(v)) return;
+  const sessionId = view0.session.id,
+    route = D.route(),
+    run = v.run.id;
+  const path = `/sessions/${sessionId}/pvp`;
+  // 回應晚到時已經換畫面、換課堂或換一場：結果不套用
+  const live = () => {
+    const cur = D.view();
+    return route === D.route() && cur?.session.id === sessionId && cur.pvp?.run.id === run;
+  };
+  const mine = (): Mine => {
+    const cur = D.view()!.pvp!;
+    return (cur.mine ||= { team: v.mine?.team || 'red', captain: false });
+  };
+  const req: NonNullable<typeof pvpLocal.sending> = { run, route };
+  pvpLocal.sending = req;
+  try {
+    if (act === 'pvp-role') {
+      const r = await D.api<{ role: Mine['role']; roleAt?: number }>(path, 'POST', { runId: run, op: 'role', role: el.dataset.role });
+      if (live()) {
+        mine().role = r.role;
+        if (r.roleAt) mine().roleAt = r.roleAt;
+      }
+    } else if (act === 'pvp-draw') {
+      const r = await D.api<{ question: Question }>(path, 'POST', { runId: run, op: 'draw', kind: el.dataset.kind });
+      if (live()) {
+        mine().question = r.question;
+        pvpLocal.flash = '';
+      }
+    } else if (act === 'pvp-order') {
+      await D.api(path, 'POST', { runId: run, op: 'order', kind: el.dataset.kind });
+      if (live()) D.toast('號令已送出！隊友的按鈕會發光');
+    } else if (act === 'pvp-sign') {
+      const input = document.querySelector<HTMLInputElement>('#pvp-sign-input');
+      const r = await D.api<{ sign: string }>(path, 'POST', { runId: run, op: 'sign', sign: input?.value || '' });
+      if (live()) {
+        const cur = D.view()!.pvp!;
+        const team = cur.mine?.team;
+        if (team) {
+          if (r.sign) cur.run.sign[team] = r.sign;
+          else delete cur.run.sign[team];
+        }
+        if (input) input.value = '';
+        D.toast(r.sign ? `署名：「${r.sign}」` : '署名已清除');
+      }
+    } else {
+      const q = v.mine?.question;
+      if (!q) return;
+      const choice = Number(el.dataset.choice);
+      // 先顯示再同步：送出前就把選的標成已選、整排鎖住
+      Object.assign(req, { q: q.id, choice });
+      D.refresh();
+      const r = await D.api<PvpAnswerResult>(path, 'POST', { runId: run, op: 'answer', choice });
+      if (!live()) return;
+      pvpLocal.flash = pvpFlashHtml(r, q.options);
+      if (r.correct) D.playCorrect();
+      const m = mine();
+      if (m.question?.id === q.id) delete m.question;
+      if (r.lockUntil) m.lockUntil = r.lockUntil;
+    }
+  } catch (e) {
+    if (live()) D.toast(e instanceof Error ? e.message : '送出失敗，請再試一次', true);
+    // 被擋下（例如突發事件開始了、題目不算）：拿掉畫面上的題目，以伺服器為準
+    if (live() && act === 'pvp-answer') delete mine().question;
+    D.resync();
+  } finally {
+    if (pvpLocal.sending === req) pvpLocal.sending = null;
+    D.refresh();
+  }
+}

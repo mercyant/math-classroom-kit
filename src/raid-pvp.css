@@ -1,0 +1,856 @@
+/* 紅藍魔王對決（src/raid-pvp-ui.ts）：大螢幕、排行榜、學生作答卡 */
+.pvp-board {
+  --red: #e5484d;
+  --red-d: #9f1d22;
+  --blue: #2f80ed;
+  --blue-d: #173f86;
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: clamp(8px, 1.4vh, 18px) clamp(10px, 1.6vw, 24px);
+  color: #f6f1e7;
+  background: linear-gradient(90deg, #3a0d12 0%, #1c1430 50%, #0c1f45 100%);
+  overflow: hidden;
+  border-radius: inherit;
+  transition: background 0.6s;
+}
+.pvp-board.final {
+  background: linear-gradient(90deg, #6b0d12 0%, #3a1030 50%, #0c2a6b 100%);
+  box-shadow: inset 0 0 0 4px #ffb020;
+}
+.pvp-board.surge {
+  background: linear-gradient(90deg, #2c1a4d 0%, #3b1d63 50%, #1a2d5c 100%);
+}
+.pvp-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pvp-top strong {
+  font-size: clamp(16px, 1.8vw, 26px);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.pvp-top strong small {
+  font-size: 0.55em;
+  color: #ffcf6e;
+}
+.pvp-clock {
+  margin-left: auto;
+  font-size: clamp(20px, 2.4vw, 38px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pvp-phase {
+  font-weight: 800;
+  color: #ffcf6e;
+  min-width: 6em;
+  text-align: right;
+}
+.pvp-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.75fr) minmax(0, 1fr);
+  gap: clamp(8px, 1.2vw, 18px);
+  min-height: 0;
+}
+.pvp-team {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.pvp-team.t-red {
+  box-shadow: inset 0 0 0 2px rgba(229, 72, 77, 0.55);
+}
+.pvp-team.t-blue {
+  box-shadow: inset 0 0 0 2px rgba(47, 128, 237, 0.55);
+}
+.pvp-team header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.pvp-team h2 {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 30px);
+}
+.pvp-team.t-red h2 {
+  color: #ffb3a8;
+}
+.pvp-team.t-blue h2 {
+  color: #b5d6ff;
+}
+.pvp-sign {
+  grid-column: 1;
+  margin: 0;
+  font-size: clamp(12px, 1.1vw, 16px);
+}
+.pvp-sign b {
+  margin-left: 6px;
+  color: #ffe08a;
+}
+.pvp-size {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  margin: 0;
+  font-weight: 700;
+}
+.pvp-low {
+  display: block;
+  font-style: normal;
+  color: #ffb020;
+  animation: pvp-pulse 1s infinite alternate;
+}
+.pvp-castle {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: end center;
+}
+.pvp-castle-svg {
+  width: min(100%, 320px);
+  max-height: 100%;
+}
+.pvp-shield-dome {
+  position: absolute;
+  inset: 4% 6% 0;
+  border-radius: 50% 50% 8px 8px;
+  background: radial-gradient(ellipse at 50% 80%, rgba(160, 220, 255, 0.05), rgba(120, 200, 255, 0.45));
+  border: 2px solid rgba(180, 230, 255, 0.8);
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.pvp-heroes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+}
+.pvp-heroes figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 30%;
+  max-width: 96px;
+}
+.pvp-heroes .pvp-role-svg {
+  width: 100%;
+  max-height: 9vh;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+}
+.pvp-heroes figcaption {
+  font-size: clamp(10px, 0.9vw, 13px);
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.pvp-heroes figcaption b {
+  margin-left: 4px;
+  color: #ffe08a;
+}
+.pvp-castle.hit {
+  animation: pvp-shake 0.6s;
+}
+.pvp-castle.tap {
+  animation: pvp-tap 0.25s;
+}
+@keyframes pvp-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-10px) rotate(-1deg);
+    filter: brightness(1.8);
+  }
+  40% {
+    transform: translateX(9px) rotate(1deg);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+@keyframes pvp-tap {
+  50% {
+    transform: translateY(2px);
+    filter: brightness(1.3);
+  }
+}
+@keyframes pvp-pulse {
+  to {
+    opacity: 0.55;
+  }
+}
+.pvp-bars {
+  display: grid;
+  gap: 4px;
+}
+.pvp-bar {
+  position: relative;
+  height: clamp(16px, 2.2vh, 26px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.pvp-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+.pvp-bar span {
+  position: relative;
+  display: block;
+  padding: 0 10px;
+  font-size: clamp(11px, 1.05vw, 15px);
+  line-height: clamp(16px, 2.2vh, 26px);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.t-red .pvp-bar.hp i,
+.pvp-bar.hp.t-red i {
+  background: linear-gradient(90deg, #9f1d22, #e5484d);
+}
+.t-blue .pvp-bar.hp i,
+.pvp-bar.hp.t-blue i {
+  background: linear-gradient(90deg, #173f86, #2f80ed);
+}
+.pvp-bar.shield i {
+  background: linear-gradient(90deg, #4fb3d9, #9ff3ff);
+}
+.pvp-bar.ult i {
+  background: linear-gradient(90deg, #7b61ff, #ffb020);
+}
+.pvp-bar.ult.armed i {
+  animation: pvp-pulse 0.5s infinite alternate;
+}
+.pvp-warn {
+  color: #fff3c4;
+}
+.pvp-form {
+  display: flex;
+  height: 22px;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  position: relative;
+  background: rgba(255, 255, 255, 0.08);
+}
+.pvp-form span {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+  transition: flex 0.4s;
+}
+.pvp-form em {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  opacity: 0.7;
+}
+.k-attack {
+  --k: #ff7a45;
+}
+.k-shield {
+  --k: #4fb3d9;
+}
+.k-ultimate {
+  --k: #a78bfa;
+}
+.pvp-form .k-attack,
+.pvp-form .k-shield,
+.pvp-form .k-ultimate {
+  background: var(--k);
+  color: #1b1030;
+}
+.pvp-order {
+  margin: 0;
+  min-height: 1.4em;
+  font-weight: 800;
+  color: #ffe08a;
+}
+.pvp-order.on {
+  animation: pvp-pulse 0.8s infinite alternate;
+}
+.pvp-mid {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+.pvp-vs {
+  text-align: center;
+  font-size: clamp(24px, 3vw, 48px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, #ff8a7a, #ffe08a, #8ec5ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.pvp-surge {
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: rgba(123, 97, 255, 0.35);
+  box-shadow: 0 0 0 2px #a78bfa;
+  text-align: center;
+}
+.pvp-surge.soon {
+  animation: pvp-pulse 0.6s infinite alternate;
+}
+.pvp-surge h3 {
+  margin: 0 0 4px;
+  font-size: clamp(14px, 1.4vw, 20px);
+}
+.pvp-surge p {
+  margin: 0 0 4px;
+  font-size: clamp(12px, 1.1vw, 16px);
+}
+.pvp-surge > small {
+  opacity: 0.8;
+}
+.pvp-surge-acc {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 4px 0;
+}
+.pvp-surge-acc > div {
+  border-radius: 10px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.pvp-surge-acc .t-red {
+  background: rgba(229, 72, 77, 0.45);
+}
+.pvp-surge-acc .t-blue {
+  background: rgba(47, 128, 237, 0.45);
+}
+.pvp-surge-acc b {
+  font-size: clamp(20px, 2.2vw, 34px);
+}
+.pvp-surge-acc small {
+  font-size: 11px;
+}
+.pvp-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: clamp(11px, 1vw, 14px);
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.pvp-log li {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.pvp-log li.t-red {
+  border-left: 4px solid var(--red);
+}
+.pvp-log li.t-blue {
+  border-left: 4px solid var(--blue);
+}
+.pvp-log li:first-child {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 排行榜：三個並排 */
+.pvp-ranks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pvp-rank {
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 4px 8px 6px;
+  min-width: 0;
+}
+.pvp-rank h3 {
+  margin: 0 0 2px;
+  font-size: clamp(13px, 1.2vw, 17px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pvp-rank ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.pvp-rank li {
+  display: grid;
+  grid-template-columns: 1.4em 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  font-size: clamp(11px, 1vw, 14px);
+  padding: 1px 6px;
+  border-radius: 8px;
+}
+.pvp-rank li.t-red {
+  background: rgba(229, 72, 77, 0.28);
+}
+.pvp-rank li.t-blue {
+  background: rgba(47, 128, 237, 0.28);
+}
+.pvp-rank li.pvp-empty {
+  display: block;
+  text-align: center;
+  opacity: 0.6;
+  background: none;
+}
+.pvp-rk {
+  font-weight: 900;
+  text-align: center;
+}
+.pvp-who {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.pvp-stars {
+  margin-left: 4px;
+  color: #ffd84a;
+}
+.pvp-chal {
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 0.8em;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #12a39a;
+  color: #fff;
+}
+.pvp-val {
+  text-align: right;
+  white-space: nowrap;
+}
+.pvp-val small {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+.pvp-role-svg {
+  width: 64px;
+  height: 64px;
+}
+.pvp-role-svg.tiny {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.pvp-role-svg.big {
+  width: 96px;
+  height: 96px;
+}
+.pvp-over {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 3vh 3vw;
+  overflow: auto;
+  background: rgba(10, 8, 24, 0.9);
+}
+.pvp-over h2 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 60px);
+}
+.pvp-over.red h2 {
+  color: #ff8a7a;
+}
+.pvp-over.blue h2 {
+  color: #8ec5ff;
+}
+.pvp-over .pvp-ranks {
+  width: min(100%, 1100px);
+}
+.pvp-over .pvp-rank li {
+  font-size: clamp(13px, 1.3vw, 18px);
+}
+.pvp-table-wrap {
+  width: min(100%, 1100px);
+}
+.pvp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.pvp-table td,
+.pvp-table th {
+  padding: 2px 6px;
+  text-align: center;
+}
+.pvp-table tr.t-red td {
+  background: rgba(229, 72, 77, 0.18);
+}
+.pvp-table tr.t-blue td {
+  background: rgba(47, 128, 237, 0.18);
+}
+
+/* 老師控制區 */
+.pvp-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.pvp-roster.t-red b {
+  color: var(--red);
+}
+.pvp-roster.t-blue b {
+  color: var(--blue);
+}
+.pvp-roster .chip {
+  min-width: 2.4em;
+}
+
+/* 學生作答卡 */
+.pvp-card {
+  display: grid;
+  gap: 8px;
+}
+.pvp-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  color: #fff;
+}
+.pvp-card-head.t-red {
+  background: linear-gradient(90deg, #9f1d22, #e5484d);
+}
+.pvp-card-head.t-blue {
+  background: linear-gradient(90deg, #173f86, #2f80ed);
+}
+.pvp-team-tag {
+  font-weight: 900;
+}
+.pvp-cap {
+  margin-left: auto;
+  font-weight: 800;
+  background: #ffd84a;
+  color: #3a2a00;
+  border-radius: 999px;
+  padding: 0 10px;
+}
+.pvp-mini {
+  display: grid;
+  gap: 4px;
+}
+.pvp-mini-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pvp-bar.small {
+  height: 20px;
+  background: #e8ecf6;
+}
+.pvp-bar.small span {
+  line-height: 20px;
+  color: #fff;
+  font-size: 12px;
+}
+.pvp-mini-info {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pvp-mini-alert {
+  display: grid;
+  gap: 2px;
+}
+.pvp-alert-line {
+  display: block;
+  height: 1.5em;
+  line-height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.pvp-alert-line.danger {
+  background: #fde2e2;
+  color: #9f1d22;
+  font-weight: 800;
+  animation: pvp-blink 0.8s infinite alternate;
+}
+.pvp-alert-line.warn {
+  background: #fff4d6;
+  color: #7a5200;
+  font-weight: 700;
+}
+.pvp-alert-line.info {
+  background: #e7f1ff;
+  color: #173f86;
+}
+.pvp-alert-line.idle {
+  color: var(--muted, #6b7394);
+}
+@keyframes pvp-blink {
+  to {
+    background: #ffc2c2;
+  }
+}
+.pvp-h {
+  margin: 4px 0;
+}
+.pvp-roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pvp-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 2px solid var(--line, #e2e6f1);
+  background: #fff;
+  cursor: pointer;
+  text-align: center;
+}
+.pvp-role em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted, #6b7394);
+}
+.pvp-role-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.pvp-moves {
+  display: grid;
+  gap: 8px;
+}
+.pvp-move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--k);
+  background: color-mix(in srgb, var(--k) 12%, #fff);
+  cursor: pointer;
+  text-align: left;
+  font-size: 17px;
+}
+.pvp-move small {
+  font-size: 12px;
+  color: var(--muted, #6b7394);
+}
+.pvp-move:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pvp-move.ordered {
+  box-shadow:
+    0 0 0 3px #ffd84a,
+    0 0 18px #ffd84a;
+}
+.pvp-move.flash {
+  animation: pvp-flash 0.7s infinite alternate;
+}
+@keyframes pvp-flash {
+  to {
+    /* 只換顏色與外框，不放大（位置不動，點擊不會落空） */
+    background: color-mix(in srgb, var(--k) 45%, #fff);
+    box-shadow: 0 0 0 3px var(--k);
+  }
+}
+.pvp-eff {
+  font-style: normal;
+  font-size: 12px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eee;
+}
+.pvp-eff.weak {
+  background: #fde2e2;
+  color: #9f1d22;
+}
+.pvp-eff.up,
+.pvp-eff.order {
+  background: #fff4d6;
+  color: #7a5200;
+}
+.pvp-eff.passive {
+  background: #e7f1ff;
+  color: #173f86;
+}
+.pvp-q-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pvp-kind {
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--k) 25%, #fff);
+}
+.pvp-surge-tag,
+.pvp-surge-banner {
+  font-weight: 800;
+  color: #4b2a9b;
+  background: #efe9ff;
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+.pvp-surge-banner {
+  animation: pvp-pulse 0.8s infinite alternate;
+}
+.pvp-card.surge {
+  box-shadow: 0 0 0 3px #a78bfa;
+  border-radius: 14px;
+}
+.pvp-surge-wait,
+.pvp-lock,
+.pvp-wait {
+  padding: 14px;
+  border-radius: 14px;
+  background: #f4f6fb;
+  text-align: center;
+}
+.pvp-wait .pvp-role-svg {
+  margin: 0 auto;
+}
+.pvp-flash {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  margin-bottom: 6px;
+}
+.pvp-flash.ok {
+  background: #e3f7ec;
+  color: #126b40;
+}
+.pvp-flash.no {
+  background: #fde2e2;
+  color: #9f1d22;
+}
+.pvp-captain {
+  border: 2px dashed #ffd84a;
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: #fffaf0;
+}
+.pvp-captain h3 {
+  margin: 0 0 6px;
+}
+.pvp-captain h3 small {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted, #6b7394);
+}
+.pvp-orders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.pvp-order-btn {
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 2px solid var(--k);
+  background: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pvp-order-btn:disabled {
+  opacity: 0.45;
+}
+.pvp-sign-form {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.pvp-sign-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  flex: 1;
+}
+.pvp-sign-form input {
+  font-size: 16px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #e2e6f1);
+}
+.pvp-end-card {
+  text-align: center;
+}
+.pvp-ranks.compact {
+  grid-template-columns: 1fr;
+}
+.pvp-ranks.compact .pvp-rank {
+  background: #1f2a56;
+  color: #fff;
+}
+.raid-mode-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+@media (max-width: 900px) {
+  .pvp-field {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pvp-mid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
