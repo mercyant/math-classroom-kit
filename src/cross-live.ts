@@ -300,11 +300,8 @@ export function crossLiveGameCardHtml(sessions: Session[]): string {
 function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
   const it = v.mine?.item;
   if (!it || it.sg === undefined || !v.pvp) return it;
-  if (!pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg)) return it;
-  // 事件已經結算：從本機拿掉，並記成「不再顯示」（之後時鐘被較早的快照往回校準、或晚到的回應帶回來，也不會再出現）
-  crossLocal.done.add(it.id);
-  delete v.mine!.item;
-  return undefined;
+  // 本機時鐘算到事件結算：先不顯示（只是畫面判斷：老師剛好暫停、通知晚到時，伺服器還會保留這一題，所以不刪）
+  return pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
 }
 function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   const runId = v.run.id;
@@ -681,7 +678,7 @@ export async function fetchNext(auto = false, kind?: PvpKind) {
     ensureScope(now);
     if (gen !== crossLocal.gen || now?.session.id !== session || now.cross?.run.id !== run) return;
     const mine = now.cross.mine || blankMine(cv.run.level);
-    const ended = r.item.sg !== undefined && !!now.cross.pvp && !!pvpNow(crossPvpLive(now.cross)!, H.serverTime()).surge?.done.some((d) => d.i === r.item.sg);
+    const ended = r.item.sg !== undefined && !!now.cross.pvp?.state.surge?.done.some((d) => d.i === r.item.sg);
     if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id) && !ended) {
       crossLocal.revision = r.revision;
       now.cross.mine = { ...mine, item: r.item, ...(r.team ? { team: r.team } : {}) };
@@ -784,7 +781,11 @@ export function mergeCrossPush(next: SessionView, prev: SessionView | null) {
   if (next.cross.mine?.item && crossLocal.done.has(next.cross.mine.item.id)) delete next.cross.mine.item;
   // 紅藍對決：上一次突發事件中拿的題（事件已經結算）不留，回到選招
   const it = next.cross.mine?.item;
-  if (it?.sg !== undefined && next.cross.pvp && (next.cross.pvp.state.surge?.done.some((d) => d.i === it.sg) || pvpNow(crossPvpLive(next.cross)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg))) delete next.cross.mine!.item;
+  // 伺服器的快照說這次事件已經結算（暫停也不會讓它回來）：拿掉並記成不再顯示，晚到的回應帶不回來
+  if (it?.sg !== undefined && next.cross.pvp?.state.surge?.done.some((d) => d.i === it.sg)) {
+    crossLocal.done.add(it.id);
+    delete next.cross.mine!.item;
+  }
 }
 /** 換一場、換課、換頁（或收起）：清掉上一個範圍的本機狀態；世代加一，舊請求的回應一律丟掉。 */
 export function resetCrossLocal(scope = '') {
