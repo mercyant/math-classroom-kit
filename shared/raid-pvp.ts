@@ -600,6 +600,14 @@ export function pvpOrderReady(c: PvpConfig, side: Pick<PvpSide, 'orderAt'>): num
 export function pvpUltBlock(c: PvpConfig, shieldMs: number) {
   return Math.min(100, Math.floor(shieldMs / c.blockStep) * c.blockPer);
 }
+/** 大招落下時先打碎多少護盾（和 landUlt 同一個取整）。 */
+export function pvpShatterMs(c: PvpConfig, shieldMs: number) {
+  return Math.round((shieldMs * c.shatter) / 100 / 100) * 100;
+}
+/** 現在的護盾遇到大招能擋幾 %（先碎盾再算；大螢幕顯示用，和結算一致）。 */
+export function pvpUltBlockNow(c: PvpConfig, shieldMs: number) {
+  return pvpUltBlock(c, shieldMs - pvpShatterMs(c, shieldMs));
+}
 /** 從最早存的開始扣護盾，回傳用到誰的（守護榜記擋下次數）。 */
 function takeShield(side: PvpSide, ms: number): number[] {
   const seats: number[] = [];
@@ -666,7 +674,7 @@ function nextTime(c: PvpConfig, s: PvpState) {
 function landUlt(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
   const me = s.side[team],
     foe = s.side[other(team)];
-  const broke = Math.round((foe.shield * c.shatter) / 100 / 100) * 100;
+  const broke = pvpShatterMs(c, foe.shield);
   breakShield(foe, broke);
   const blockPct = pvpUltBlock(c, foe.shield);
   const fin = pvpFinal(c, s, at) ? c.finalX / 100 : 1;

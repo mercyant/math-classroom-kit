@@ -577,3 +577,13 @@ test('突發事件（Codex 第 5 輪）：開場人數（0 號 team 動作）讓
   assert.deepEqual(s.surge.cur.w, { red: 5, blue: 5 });
   assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).need, { red: 4, blue: 4 });
 });
+
+test('大螢幕「大招打來可擋」先扣碎盾再算，和結算一致（Codex 第 10 輪）', () => {
+  const c = C({});
+  assert.equal(c.shatter, 40);
+  // 11 秒護盾：碎 4.4 秒、剩 6.6 秒 → 擋 20%（不是用 11 秒算的 30%）
+  assert.equal(P.pvpUltBlockNow(c, 11_000), 20);
+  assert.equal(P.pvpUltBlock(c, 11_000 - P.pvpShatterMs(c, 11_000)), 20);
+  const old = C({ shatter: 50 });
+  assert.equal(P.pvpUltBlockNow(old, 11_000), 10);
+});

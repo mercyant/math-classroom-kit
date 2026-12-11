@@ -32,7 +32,7 @@ import {
   pvpOrderLive,
   pvpOrderReady,
   pvpOther,
-  pvpUltBlock,
+  pvpUltBlockNow,
   type PvpBoard,
   type PvpConfig,
   type PvpEvent,
@@ -167,7 +167,7 @@ function castleSvg(team: PvpTeam) {
 function seatText(e: PvpEvent) {
   return e.seat ? `${e.seat} 號` : '';
 }
-export function pvpEventText(e: PvpEvent, l: Pick<PvpLive, 'level'>): string {
+export function pvpEventText(e: PvpEvent, l: Pick<PvpLive, 'level'> & { config?: PvpConfig }): string {
   const team = e.team ? PVP_TEAM_NAME[e.team] : '';
   const eff = e.eff && e.eff < 1 ? `（疲乏 ${Math.round(e.eff * 100)}%）` : e.obey ? '（聽令 +20%）' : '';
   switch (e.k) {
@@ -188,7 +188,7 @@ export function pvpEventText(e: PvpEvent, l: Pick<PvpLive, 'level'>): string {
     case 'order':
       return `📣 ${team}隊長號令：${PVP_ORDER_NAME[e.kind!]}`;
     case 'low':
-      return `🔥 ${team}背水一戰！大招能量加倍`;
+      return `🔥 ${team}背水一戰！大招能量 ×${l.config ? 1 + l.config.lowGauge / 100 : 4}`;
     case 'final':
       return '⏳ 決戰時刻！最後 60 秒傷害 ×1.5';
     case 'surge':
@@ -249,7 +249,7 @@ function teamCol(l: PvpLive, s: PvpState, team: PvpTeam): string {
     side.ultAt !== null
       ? `<span class="pvp-warn" data-testid="pvp-warn-${team}">⚠ 大招 ${Math.max(0, Math.ceil((side.ultAt - (s.surge?.cur ? s.surge.cur.at : t)) / 1000))} 秒後落下（×${side.ultX}${side.ultCut ? `，被削 ${Math.round(side.ultCut)}%` : ''}）</span>`
       : `<span>💥 大招 ${Math.round(Math.min(100, side.ult))}%${side.ult > 100 ? `＋${Math.round(side.ult - 100)}` : ''}</span>`;
-  return `<div class="pvp-team t-${team}" data-testid="pvp-team-${team}"><header><h2>${PVP_TEAM_NAME[team]}</h2><p class="pvp-sign" data-testid="pvp-sign-${team}">${cap ? `👑 隊長 ${cap} 號` : '隊長輪替中'}${sign ? `<b>「${H.esc(sign)}」</b>` : ''}</p><p class="pvp-size">${l.size[team]} 人${side.low ? '<i class="pvp-low">背水一戰</i>' : ''}</p></header><div class="pvp-castle" id="pvp-castle-${team}">${castleSvg(team)}<div class="pvp-shield-dome" style="opacity:${Math.min(0.85, side.shield / c.shieldMax + (side.shield ? 0.2 : 0)).toFixed(2)}"></div><div class="pvp-heroes">${PVP_ROLES.map((r) => `<figure title="${PVP_ROLE_NAME[team][r]}">${pvpRoleSvg(team, r)}<figcaption>${PVP_ROLE_NAME[team][r]}<b>${counts[r]}</b></figcaption></figure>`).join('')}</div></div><div class="pvp-bars"><div class="pvp-bar hp"><i style="width:${pct(side.hp, c.hp)}"></i><span>城堡 ${Math.ceil(side.hp)}（${pvpHpPct(c, s, team)}%）</span></div><div class="pvp-bar shield"><i style="width:${pct(side.shield, c.shieldMax)}"></i><span>🛡 護盾 ${Math.round(side.shield / 100) / 10} 秒${side.shield ? `・大招打來可擋 ${pvpUltBlock(c, side.shield)}%` : ''}</span></div><div class="pvp-bar ult ${side.ultAt !== null ? 'armed' : ''}"><i style="width:${pct(side.ultAt !== null ? 100 : side.ult, 100)}"></i>${ultLine}</div></div><div class="pvp-form" title="最近 30 秒的陣型"><span class="k-attack" style="flex:${form.attack || 0.001}">${PVP_KIND_NAME.attack} ${form.attack}</span><span class="k-shield" style="flex:${form.shield || 0.001}">${PVP_KIND_NAME.shield} ${form.shield}</span><span class="k-ultimate" style="flex:${form.ultimate || 0.001}">${PVP_KIND_NAME.ultimate} ${form.ultimate}</span>${fTotal === 1 && !form.attack && !form.shield && !form.ultimate ? '<em>陣型：等大家出招</em>' : ''}</div><p class="pvp-order ${order ? 'on' : ''}">${order ? `📣 ${PVP_ORDER_NAME[order]}（${Math.ceil((side.orderAt! + c.order.ms - t) / 1000)} 秒）` : '&nbsp;'}</p></div>`;
+  return `<div class="pvp-team t-${team}" data-testid="pvp-team-${team}"><header><h2>${PVP_TEAM_NAME[team]}</h2><p class="pvp-sign" data-testid="pvp-sign-${team}">${cap ? `👑 隊長 ${cap} 號` : '隊長輪替中'}${sign ? `<b>「${H.esc(sign)}」</b>` : ''}</p><p class="pvp-size">${l.size[team]} 人${side.low ? '<i class="pvp-low">背水一戰</i>' : ''}</p></header><div class="pvp-castle" id="pvp-castle-${team}">${castleSvg(team)}<div class="pvp-shield-dome" style="opacity:${Math.min(0.85, side.shield / c.shieldMax + (side.shield ? 0.2 : 0)).toFixed(2)}"></div><div class="pvp-heroes">${PVP_ROLES.map((r) => `<figure title="${PVP_ROLE_NAME[team][r]}">${pvpRoleSvg(team, r)}<figcaption>${PVP_ROLE_NAME[team][r]}<b>${counts[r]}</b></figcaption></figure>`).join('')}</div></div><div class="pvp-bars"><div class="pvp-bar hp"><i style="width:${pct(side.hp, c.hp)}"></i><span>城堡 ${Math.ceil(side.hp)}（${pvpHpPct(c, s, team)}%）</span></div><div class="pvp-bar shield"><i style="width:${pct(side.shield, c.shieldMax)}"></i><span>🛡 護盾 ${Math.round(side.shield / 100) / 10} 秒${side.shield ? `・大招打來可擋 ${pvpUltBlockNow(c, side.shield)}%` : ''}</span></div><div class="pvp-bar ult ${side.ultAt !== null ? 'armed' : ''}"><i style="width:${pct(side.ultAt !== null ? 100 : side.ult, 100)}"></i>${ultLine}</div></div><div class="pvp-form" title="最近 30 秒的陣型"><span class="k-attack" style="flex:${form.attack || 0.001}">${PVP_KIND_NAME.attack} ${form.attack}</span><span class="k-shield" style="flex:${form.shield || 0.001}">${PVP_KIND_NAME.shield} ${form.shield}</span><span class="k-ultimate" style="flex:${form.ultimate || 0.001}">${PVP_KIND_NAME.ultimate} ${form.ultimate}</span>${fTotal === 1 && !form.attack && !form.shield && !form.ultimate ? '<em>陣型：等大家出招</em>' : ''}</div><p class="pvp-order ${order ? 'on' : ''}">${order ? `📣 ${PVP_ORDER_NAME[order]}（${Math.ceil((side.orderAt! + c.order.ms - t) / 1000)} 秒）` : '&nbsp;'}</p></div>`;
 }
 /** 突發事件：預告、進行中（兩隊即時答對率與完成人數）、剛結算（8 秒內）。 */
 function surgeHtml(l: PvpLive, s: PvpState): string {
@@ -532,7 +532,7 @@ export function captainHtml(v: PvpView, s: PvpState, team: PvpTeam, prefix = 'pv
   const wait = Math.max(0, Math.ceil((ready - s.t) / 1000));
   const cur = s.surge?.cur;
   const next = v.captainNext - Math.max(0, s.t);
-  return `<section class="pvp-captain" data-testid="pvp-captain"><h3>👑 你是隊長<small>（${mmss(next)} 後換人）</small></h3><div class="pvp-orders">${PVP_KINDS.map((k) => `<button type="button" class="pvp-order-btn k-${k}" data-action="${prefix}-order" data-kind="${k}" data-testid="pvp-order-${k}" ${wait || cur || pvpBusy(v) ? 'disabled' : ''}>📣 ${PVP_ORDER_NAME[k]}</button>`).join('')}</div><p class="muted small-text">${cur ? '突發事件中不能下號令。' : wait ? `號令冷卻中：<b data-order-wait="${ready}">${wait}</b> 秒` : '隊友 20 秒內聽令答對，效果 +20%（冷卻 40 秒）。'}</p><div class="pvp-sign-form" id="pvp-sign-form"><label>隊長署名（最多 8 個字）<input id="pvp-sign-input" maxlength="16" placeholder="${H.esc(v.run.sign[team] || '例如：小火龍')}" autocomplete="off" data-testid="pvp-sign-input" /></label>${H.btn('署名', `${prefix}-sign`, 'secondary', 'pen', 'data-testid="pvp-sign-save"')}</div></section>`;
+  return `<section class="pvp-captain" data-testid="pvp-captain"><h3>👑 你是隊長<small>（${mmss(next)} 後換人）</small></h3><div class="pvp-orders">${PVP_KINDS.map((k) => `<button type="button" class="pvp-order-btn k-${k}" data-action="${prefix}-order" data-kind="${k}" data-testid="pvp-order-${k}" ${wait || cur || pvpBusy(v) ? 'disabled' : ''}>📣 ${PVP_ORDER_NAME[k]}</button>`).join('')}</div><p class="muted small-text">${cur ? '突發事件中不能下號令。' : wait ? `號令冷卻中：<b data-order-wait="${ready}">${wait}</b> 秒` : '隊友 20 秒內聽令答對，威力 +20%（冷卻 40 秒）。'}</p><div class="pvp-sign-form" id="pvp-sign-form"><label>隊長署名（最多 8 個字）<input id="pvp-sign-input" maxlength="16" placeholder="${H.esc(v.run.sign[team] || '例如：小火龍')}" autocomplete="off" data-testid="pvp-sign-input" /></label>${H.btn('署名', `${prefix}-sign`, 'secondary', 'pen', 'data-testid="pvp-sign-save"')}</div></section>`;
 }
 export interface PvpAnswerResult {
   correct: boolean;
