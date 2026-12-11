@@ -90,6 +90,10 @@ export function pvpMove(b: PvpBattle, seat: number, team: PvpTeam) {
   b.teams[String(seat)] = team;
   b.roster[team].push(seat);
 }
+/** 開場時的兩隊人數（seat 0 的 team 動作）：突發事件的 80% 門檻從第一次事件就用對的人數。 */
+export function pvpRosterAction(b: PvpBattle): PvpAction {
+  return { t: 0, seat: 0, team: 'red', kind: 'attack', op: 'team', w: 1, ws: pvpSize(b) };
+}
 /** 老師換隊的紀錄（突發事件中，這個人的事件題跟著搬、兩隊人數更新；其他時候重播時不影響戰況）。 */
 export function pvpMoveAction(b: PvpBattle, seat: number, team: PvpTeam, elapsed: number): PvpAction {
   const ws = pvpSize(b);
@@ -206,6 +210,7 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
   const ws = pvpSize(run);
   // 突發事件中另外記兩隊人數（80% 門檻用：有人中途加入時，另一隊的作答也會更新人數）
   play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: ws[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}), ...(surge ? { ws } : {}) });
+  seat.lastTok = pvpTok(cur);
   delete seat.cur;
   // 答錯鎖 5 秒（應用題 3 秒）；突發事件中只鎖 2 秒
   if (!ok) seat.lockUntil = now + (surge && run.config.surge ? run.config.surge.lock : cur.kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
@@ -291,6 +296,7 @@ export function pvpView(bank: RaidBank | undefined, run: PvpRun, store: PvpStore
       if (q) view.mine.question = q;
     }
     if (seat?.lockUntil && seat.lockUntil > now && !over) view.mine.lockUntil = seat.lockUntil;
+    if (seat?.lastTok !== undefined) view.mine.lastTok = seat.lastTok;
   }
   if (all) view.results = all.filter((r) => String(r.seat) === me);
   return view;
@@ -393,7 +399,8 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
       return {
         t: ms(a.t),
         // 老師提早發動突發事件的動作是 0 號
-        seat: a.op === 'surge' ? integer(a.seat, 0, 0) : seatNo(a.seat),
+        // 老師提早發動突發事件、開場人數的動作是 0 號
+        seat: a.op === 'surge' || (a.op === 'team' && a.seat === 0) ? integer(a.seat, 0, 0) : seatNo(a.seat),
         team: team(a.team),
         kind: a.kind as PvpKind,
         w: integer(a.w, 1, 200),

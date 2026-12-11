@@ -31,7 +31,7 @@ import { PRACTICE_GRACE_MS, practiceStatus, practiceTotal } from '../shared/prac
 import { PK_COUNTDOWN_MS, decide, quizLocked, quizOver } from '../shared/quiz';
 import { drawPaper, drawReview, drawUnit, instantFeedback, instantFor, isCorrect, levelPairs, makeBot, newMatch, paperFor, quizRecord, quizView, restoreQuiz, runBank, score, sheetResult, viewRun, type QuizStore } from './quiz';
 import { analysisContext, analysisTaken, answerRaid, newQuestion, questionFor, raidBank, raidCorrect, raidHasAnalysis, skipRaid, raidCsvRows, raidOver, raidState, raidView, restoreRaid, type RaidStore } from './raid';
-import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpMoveAction, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpTok, pvpView, restorePvp, type PvpStore } from './raid-pvp';
+import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpMoveAction, pvpRosterAction, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpTok, pvpView, restorePvp, type PvpStore } from './raid-pvp';
 import { PVP_COUNTDOWN_MS, PVP_KIND_LEVEL, PVP_KINDS, PVP_LOCK_MS, PVP_LOCK_ULT_MS, PVP_SECONDS, PVP_TEAMS, pvpConfig, pvpMaxMs, pvpSurgeEarly, type PvpKind, type PvpTeam } from '../shared/raid-pvp';
 import { RAID_ALL_KINDS, RAID_COUNTDOWN_MS, RAID_ROLES, raidConfig, type RaidDifficulty, type RaidKind, type RaidRole } from '../shared/raid';
 import { answerDuel, duelBank, duelCsvRows, duelJoin, duelOver, duelState, duelTeams, duelView, problemView, restoreDuel, startProblem, type DuelStore } from './duel';
@@ -493,6 +493,7 @@ function startPvp(state: State, s: StoredSession, seconds: number, online?: Pres
   session.pvp = run;
   (s.pvpRuns ||= []).push(clone(run));
   pvpPlayOf(s, run).seats = Object.fromEntries(Object.entries(before || {}).flatMap(([seat, x]) => (x.role ? [[seat, { role: x.role, used: {} }]] : [])));
+  pvpPlayOf(s, run).actions.push(pvpRosterAction(run));
 }
 /** 結束目前這一場魔王戰（記上結束時間，戰況停在這一刻；畫面保留結算）。 */
 function endRaidRun(s: StoredSession) {
@@ -2287,6 +2288,8 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             (s.crossRuns ||= []).push(clone(run));
             crossPrune(s);
             crossPlayOf(s, run);
+            // 紅藍對決：記下開場時的兩隊人數
+            if (run.pvp) crossPvpPlay(s, run).actions.push(pvpRosterAction(crossBattle(run)!));
             break;
           }
           case 'cross-pause': {
@@ -2331,6 +2334,8 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             (s.crossRuns ||= []).push(clone(run));
             crossPrune(s);
             crossPlayOf(s, run);
+            // 紅藍對決：記下開場時的兩隊人數
+            if (run.pvp) crossPvpPlay(s, run).actions.push(pvpRosterAction(crossBattle(run)!));
             break;
           }
           case 'cross-close':
@@ -2950,7 +2955,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         const team = run.team ? crossJoin(run, seatNo) : undefined;
         if (joined) syncCrossRun(s);
         // 紅藍對決：選角色、隊長號令與署名；選一招（L1／L2／L3）拿那一級的題目；送出後記成戰況動作
-        if (joined && run.pvp && team && crossPvpElapsed(run, t) > 0) crossPvpPlay(s, run).actions.push(pvpMoveAction(crossBattle(run)!, seatNo, team, crossPvpElapsed(run, t)));
+        if (joined && run.pvp && team) crossPvpPlay(s, run).actions.push(pvpMoveAction(crossBattle(run)!, seatNo, team, crossPvpElapsed(run, t)));
         const pvp = run.pvp ? { b: crossBattle(run)!, play: crossPvpPlay(s, run), elapsed: Math.max(0, crossPvpElapsed(run, t)), state: crossPvpState(run, s, t) } : null;
         const pseat = pvp ? (pvp.play.seats[String(seatNo)] ||= { used: {} }) : null;
         const sg = pvp?.state.surge?.cur;
@@ -3122,7 +3127,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         if (!run.teams[String(user.seat)]) {
           const team = pvpJoin(run, user.seat!);
           // 開戰後才加入：記一筆 team 動作（兩隊人數變了；突發事件的 80% 門檻、事件開始時的人數用）
-          if (pvpElapsed(run, t) > 0) play.actions.push(pvpMoveAction(run, user.seat!, team, pvpElapsed(run, t)));
+          play.actions.push(pvpMoveAction(run, user.seat!, team, pvpElapsed(run, t)));
           syncPvpRun(s);
         }
         const elapsed = pvpElapsed(run, t);

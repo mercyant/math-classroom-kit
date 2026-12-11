@@ -94,14 +94,22 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       D.refresh();
       const r = await D.api<PvpAnswerResult & { revision?: number }>(path, 'POST', { runId: run, op: 'answer', choice, q: q.id, tok: q.tok });
       if (!live()) return;
-      if (r.correct) D.playCorrect();
-      // 回應比畫面上的狀態舊（較新的推送或回應先到，例如另一個分頁已經作答、換題）：不蓋掉新的題目、回饋與冷卻
-      if (!fresh(r.revision)) return;
-      pvpLocal.flash = pvpFlashHtml(r, q.options);
-      pvpLocal.flashRun = run;
       const m = mine();
-      if (m.question?.id === q.id && m.question.tok === q.tok) delete m.question;
-      if (r.lockUntil) m.lockUntil = r.lockUntil;
+      const ok = fresh(r.revision);
+      // 畫面上已經是另一題（另一個分頁換過題）、或較新的畫面顯示已經答過更後面的題（另一個分頁答完別題）：
+      // 這一題的回饋與音效不再顯示，免得和別題的結果混在一起（出題憑證是遞增序號，不靠裝置時鐘）
+      const later = m.lastTok !== undefined && q.tok !== undefined && m.lastTok > q.tok;
+      const newer = (!!m.question && !(m.question.id === q.id && m.question.tok === q.tok)) || later;
+      if (!newer) {
+        if (r.correct) D.playCorrect();
+        pvpLocal.flash = pvpFlashHtml(r, q.options);
+        pvpLocal.flashRun = run;
+      }
+      // 題目與冷卻：回應比畫面上的狀態舊（別人的操作推送先到）就以推送為準
+      if (ok) {
+        if (!newer) delete m.question;
+        if (r.lockUntil) m.lockUntil = r.lockUntil;
+      }
     }
   } catch (e) {
     if (live()) D.toast(e instanceof Error ? e.message : '送出失敗，請再試一次', true);

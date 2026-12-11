@@ -404,6 +404,8 @@ export interface PvpSeat {
   /** 出題序號（每次出新題加 1；作答時的出題憑證，答完清掉 cur 也不重來）。 */
   seq?: number;
   lockUntil?: number;
+  /** 最後一次作答的出題憑證（前端判斷延遲的作答回應是不是最新一次）。 */
+  lastTok?: number;
   used: Partial<Record<PvpKind, string[]>>;
 }
 export interface PvpResult {
@@ -434,6 +436,7 @@ export interface PvpView {
     /** tok：這一次出題的憑證（作答時帶回，對不上就不判分）；sg：在第幾次突發事件中抽的（事件結算後這題不算）。 */
     question?: { kind: PvpKind; id: string; topic: string; stem: string; figure?: string; options: string[]; tok?: number; sg?: number };
     lockUntil?: number;
+    lastTok?: number;
   };
   /** 結束後：老師拿到全班，學生只拿到自己的。 */
   results?: PvpResult[];
