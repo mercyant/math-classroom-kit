@@ -203,14 +203,50 @@ test('結束與紀錄：結算有排行榜；CSV、備份還原保留對決；�
   assert.equal(f.data.sessions[s.id].pvpRuns.length, 3);
 });
 
-test('遊戲區：魔王戰卡選「紅藍對決」開戰；同一場還在打就直接進去', async () => {
+test('遊戲區：魔王戰卡選「紅藍對決」先開等待大廳（QR、預定分隊），老師按開始才倒數 5 秒；同一場還在打就直接進去', async () => {
   const f = fixture();
   await f.call('/api/login', 'POST', TEACHER);
   const plan = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, dryRun: true })).body.plan;
   assert.equal(plan.mode, 'new');
   assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 420, token: plan.token })).status, 400, '5/8/10 minutes only');
-  const r = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: plan.token })).body;
-  assert(r.pvpId);
+  const lob = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: plan.token })).body;
+  assert.equal(lob.lobby, true);
+  const sid = lob.sessionId;
+  assert.equal(f.data.sessions[sid].session.pvp ?? null, null, 'not started yet');
+  // 學生陸續加入：大螢幕看得到代碼與預定分隊；學生端看到等待卡（沒有班級代碼以外的東西）
+  for (const seat of [1, 2, 3, 4]) {
+    await f.call('/api/login', 'POST', { role: 'student', classCode: 'DEMO801', seat }, `seat${seat}`);
+    await f.call('/api/student/session', 'GET', null, `seat${seat}`);
+  }
+  const tv = (await f.call(`/api/sessions/${sid}`)).body;
+  assert.equal(tv.session.raidLobby.mode, 'pvp');
+  assert.equal(tv.raidLobbyInfo.code, 'DEMO801');
+  assert.deepEqual(Object.keys(tv.raidLobbyInfo.teams).sort(), ['1', '2', '3', '4']);
+  assert.equal(Object.values(tv.raidLobbyInfo.teams).filter((x) => x === 'red').length, 2);
+  const stu = (await f.call('/api/student/session', 'GET', null, 'seat1')).body;
+  assert.equal(stu.session.raidLobby.mode, 'pvp');
+  assert.equal(stu.raidLobbyInfo, undefined, 'students do not get the lobby info');
+  // 大廳開著再按一次遊戲卡：直接進去
+  const p2 = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, dryRun: true })).body.plan;
+  assert.equal(p2.mode, 'enter');
+  assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: p2.token })).body.lobby, true);
+  // 開始：用大廳的設定、倒數 5 秒，大廳收起；分隊和大廳顯示的一樣
+  const t0 = Date.now();
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go' })).status, 409, 'the button carries its lobby');
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go', lobbyAt: f.data.sessions[sid].session.raidLobby.at })).status, 200);
+  const st = f.data.sessions[sid].session;
+  assert.equal(st.raidLobby, null);
+  assert.equal(st.pvp.seconds, 480);
+  assert(st.pvp.startedAt >= t0 + 4900 && st.pvp.startedAt <= Date.now() + 5000, '5-second countdown');
+  assert.deepEqual(st.pvp.teams, tv.raidLobbyInfo.teams);
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go', lobbyAt: 1 })).status, 409, 'no lobby any more');
+  const r = { pvpId: st.pvp.id };
+  // Codex 審核：大廳開著又開了別的活動 → 大廳收起，舊大廳的「開始」不能把那個活動關掉；別的分頁換過的大廳不算
+  const { body: v2 } = await f.call(`/api/sessions/${sid}`);
+  assert.equal(v2.session.raidLobby, null);
+  // 開戰後才加入的同學分到人少的一隊
+  await f.call('/api/login', 'POST', { role: 'student', classCode: 'DEMO801', seat: 5 }, 'seat5');
+  await f.call('/api/student/session', 'GET', null, 'seat5');
   const again = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, dryRun: true })).body.plan;
   assert.equal(again.mode, 'enter');
   const enter = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: again.token })).body;
@@ -222,7 +258,7 @@ test('遊戲區：魔王戰卡選「紅藍對決」開戰；同一場還在打�
   assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'duel', dryRun: true })).status, 400);
 });
 
-test('突發事件：老師提早發動（10 秒預告）；事件中只能抽這一類、每人 2 題、答錯鎖 2 秒、不能下號令；之前抽的別類題目不算', async () => {
+test('突發事件：老師提早發動（10 秒預告）；事件中只能抽這一類、每人 2 題、答錯鎖 2 秒、不能下號令；事件前拿到的題目照一般招式算', async () => {
   const { f, s, ctl, right } = await setup([1, 2]);
   await ctl({ action: 'pvp-start', seconds: 480 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
@@ -241,7 +277,14 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   f.data.sessions[s.id].session.pvp.startedAt -= 11_000;
   const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
   assert.equal(tv.state.surge.cur.kind, 'attack');
-  assert.equal((await pvp('seat1', { op: 'answer', choice: 0 })).status, 409, 'question drawn before the event does not count');
+  // 老師 12/11：事件開始前拿到的題目照一般招式算（不被事件打斷），不算事件題
+  const carried = await pvp('seat1', { op: 'answer', choice: right(early) });
+  assert.equal(carried.status, 200, 'question drawn before the event still counts as a normal move');
+  assert.equal(carried.body.correct, true);
+  const acts = f.data.sessions[s.id].pvpPlay[run.id].actions;
+  assert.equal(acts.at(-1).pre, true);
+  const afterCarry = (await f.call(`/api/sessions/${s.id}`)).body.pvp.state;
+  assert.equal(afterCarry.surge.cur.by['1'], undefined, 'not an event answer');
   assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 409, 'only the event kind');
   assert.equal((await pvp('seat1', { op: 'order', kind: 'attack' })).status, 409, 'no orders during the event');
   const q1 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
@@ -270,6 +313,15 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   const team1 = after.state.surge.done[0].acc[after.run.teams['1']];
   assert.equal(team1, 50, 'team accuracy ignores the bonus question');
   assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 200, 'battle resumes');
+  // Codex 審核：事件前拿的題撐過一整次事件、留到下一次事件才送 → 不算（只算事件開始時手上那一題）
+  const held = (await pvp('seat2', { op: 'draw', kind: 'attack' })).body.question;
+  const sd = () => f.data.sessions[s.id];
+  sd().pvpPlay[run.id].seats['2'].cur.at = sd().session.pvp.startedAt + 1000; // 第一次事件之前就拿到
+  assert.equal((await ctl({ action: 'pvp-surge' })).status, 200);
+  sd().session.pvp.startedAt -= 11_000;
+  assert((await f.call(`/api/sessions/${s.id}`)).body.pvp.state.surge.cur, 'second event running');
+  const late = await pvp('seat2', { op: 'answer', choice: right(held), q: held.id, tok: held.tok });
+  assert.equal(late.status, 409, 'a question held through a whole event does not carry into the next one');
 });
 
 test('突發事件（Codex 審核）：學生看不到別人的事件明細；事件中抽的題在事件結算後送出不算；換過的題不判分；只做事件題也有個人結算；還原保留 80% 門檻', async () => {
@@ -326,4 +378,26 @@ test('突發事件（Codex 審核）：學生看不到別人的事件明細；�
   const restored = lib.restorePvp(json.pvpRuns, json.pvpPlay, 30);
   assert.equal(restored.pvpRuns[0].config.surge.quorum, 80);
   assert.deepEqual(restored.pvpPlay[run.id].actions.filter((a) => a.ws).length, json.pvpPlay[run.id].actions.filter((a) => a.ws).length);
+});
+
+test('等待大廳（Codex 審核）：開了課後檢核大廳就收起；舊畫面帶的大廳時間對不上就 409', async () => {
+  const f = fixture();
+  await f.call('/api/login', 'POST', TEACHER);
+  const plan = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 300, dryRun: true })).body.plan;
+  const sid = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 300, token: plan.token })).body.sessionId;
+  const ctl = (body) => f.call(`/api/sessions/${sid}/control`, 'POST', body);
+  const at = f.data.sessions[sid].session.raidLobby.at;
+  assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at - 1 })).status, 409, 'another lobby');
+  assert.equal((await ctl({ action: 'raid-lobby-close', lobbyAt: at - 1 })).status, 409);
+  // 同一頁開了作答（魔王戰頁也有題目時）：「開始」不會直接收掉，要老師先收起
+  f.data.sessions[sid].session.activityOpen = true;
+  assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at })).status, 409, 'open answers are not closed by the lobby');
+  f.data.sessions[sid].session.activityOpen = false;
+  assert.equal((await ctl({ action: 'quiz-class', seconds: 600 })).status, 200);
+  assert.equal(f.data.sessions[sid].session.raidLobby, null, 'lobby closed by the quiz');
+  assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at })).status, 409);
+  assert(f.data.sessions[sid].session.quiz && !f.data.sessions[sid].session.quiz.endedAt, 'quiz untouched');
+  const again = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 300, dryRun: true })).body.plan;
+  assert.equal(again.mode, 'start', 'no stale "enter" into the old lobby');
+  assert(again.busy.some((x) => x.includes('檢核') || x.includes('測驗')), JSON.stringify(again.busy));
 });

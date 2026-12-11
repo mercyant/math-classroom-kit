@@ -2279,7 +2279,7 @@
           "$\\sqrt{3}-\\sqrt{2}$",
           "$\\sqrt{3}+\\sqrt{2}$",
           "$\\dfrac{\\sqrt{3}-\\sqrt{2}}{5}$",
-          "$\\dfrac{\\sqrt{3}-\\sqrt{2}}{3-2}$"
+          "$\\sqrt{2}-\\sqrt{3}$"
         ],
         "answer": 0,
         "explanation": "同乘 $\\sqrt{3}-\\sqrt{2}$：分母 $3-2=1$，得 $\\sqrt{3}-\\sqrt{2}$。"
@@ -2331,7 +2331,7 @@
           "$\\dfrac{\\sqrt{5}-1}{2}$",
           "$\\dfrac{\\sqrt{5}+1}{2}$",
           "$\\sqrt{5}-1$",
-          "$\\dfrac{2\\sqrt{5}-2}{4}$"
+          "$\\dfrac{\\sqrt{5}-1}{4}$"
         ],
         "answer": 0,
         "explanation": "同乘 $\\sqrt{5}-1$：$\\dfrac{2(\\sqrt{5}-1)}{5-1}=\\dfrac{2(\\sqrt{5}-1)}{4}=\\dfrac{\\sqrt{5}-1}{2}$，記得約分。"
@@ -2342,7 +2342,7 @@
         "stem": "把 $\\dfrac{\\sqrt{2}}{\\sqrt{6}+\\sqrt{5}}$ 的分母有理化。",
         "options": [
           "$2\\sqrt{3}-\\sqrt{10}$",
-          "$\\sqrt{12}-\\sqrt{10}$",
+          "$\\sqrt{8}-\\sqrt{7}$",
           "$2\\sqrt{3}+\\sqrt{10}$",
           "$\\dfrac{2\\sqrt{3}-\\sqrt{10}}{11}$"
         ],
@@ -2355,7 +2355,7 @@
         "stem": "把 $\\dfrac{\\sqrt{3}}{\\sqrt{6}-\\sqrt{2}}$ 的分母有理化。",
         "options": [
           "$\\dfrac{3\\sqrt{2}+\\sqrt{6}}{4}$",
-          "$\\dfrac{\\sqrt{18}+\\sqrt{6}}{4}$",
+          "$\\dfrac{3\\sqrt{2}+\\sqrt{6}}{2}$",
           "$\\dfrac{3\\sqrt{2}-\\sqrt{6}}{4}$",
           "$\\dfrac{3\\sqrt{2}+\\sqrt{6}}{8}$"
         ],

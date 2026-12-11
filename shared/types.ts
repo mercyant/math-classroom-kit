@@ -669,6 +669,8 @@ export interface Session {
   duel?: DuelRun | null;
   /** 目前（或剛結束）的紅藍魔王對決。 */
   pvp?: PvpRun | null;
+  /** 遊戲區開的魔王戰／紅藍對決：先等學生加入，老師按「開始」才倒數開戰（老師 12/11）。 */
+  raidLobby?: RaidLobby | null;
   /** 目前（或剛結束）的十字交乘對戰（只有設定與分隊，題目與答案只在伺服器）。 */
   cross?: CrossRun | null;
   /** 目前（或剛結束）的解一元二次方程式全班連線對戰（只有設定與分隊，題目與答案只在伺服器）。 */
@@ -786,6 +788,8 @@ export interface SessionView {
   spaced?: { title: string; topics: string[] };
   /** 魔王戰（進行中或剛結束）。 */
   raid?: RaidView;
+  /** 老師：等待加入大廳的班級代碼（QR）與紅藍對決的預定分隊（座號 → 隊伍）。 */
+  raidLobbyInfo?: { code: string; teams?: Record<string, 'red' | 'blue'> };
   /** 老師：這一節魔王戰的冒險地圖（全班打倒過哪幾隻魔王、最快幾毫秒）。 */
   raidMap?: { title: string; section?: string; wins: Partial<Record<RaidDifficulty, { at: number; ms: number }>> };
   /** 步驟格鬥（進行中或剛結束）。 */
@@ -1723,4 +1727,12 @@ export interface MasteryStudentDetail {
   skills: MasterySkillView[];
   packs: MasteryPackView[];
   evidence: MasteryEvidenceItem[];
+}
+
+/** 遊戲區開的魔王戰等待大廳：mode＝全班合作（coop）或紅藍對決（pvp）；按「開始」時用這裡的設定開戰。 */
+export interface RaidLobby {
+  mode: 'coop' | 'pvp';
+  difficulty: RaidDifficulty;
+  seconds: number;
+  at: number;
 }

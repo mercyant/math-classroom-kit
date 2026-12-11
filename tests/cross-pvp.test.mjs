@@ -223,7 +223,7 @@ test('cross pvp: teacher triggers a surge (10 s preview, L1 only, 2 answers each
   travel(f, s, 2000);
   assert.equal((await ctl({ action: 'cross-pvp-surge' })).status, 200);
   assert.equal((await ctl({ action: 'cross-pvp-surge' })).status, 409, 'already announced');
-  // 預告中先拿一題 L2（事件開始後送出不算）
+  // 預告中先拿一題 L2（老師 12/11：事件開始後送出照一般招式算，不算事件題）
   unthrottle(f, s);
   const held = (await act('seat1', { op: 'next', kind: 'shield' })).body.item;
   travel(f, s, 10_500);
@@ -231,9 +231,12 @@ test('cross pvp: teacher triggers a surge (10 s preview, L1 only, 2 answers each
   assert(st.surge.cur, 'surge running');
   assert.equal(st.surge.cur.kind, 'attack');
   unthrottle(f, s);
-  const bad = await act('seat1', { op: 'submit', itemId: held.id, ...solve(held) });
-  assert.equal(bad.status, 409);
-  assert.match(bad.body.error, /係數為 1/);
+  const carried = await act('seat1', { op: 'submit', itemId: held.id, ...solve(held) });
+  assert.equal(carried.status, 200, 'held item still counts as a normal move');
+  assert.equal(carried.body.ok, true);
+  { const st0 = f.data.sessions[s.id]; assert.equal(st0.crossPlay[st0.session.cross.id].pvp.actions.at(-1).pre, true, 'recorded as a carried-over move'); }
+  st = (await view(f, s)).cross.pvp.state;
+  assert.equal(st.surge.cur.by['1'], undefined, 'not an event answer');
   assert.equal((await act('seat2', { op: 'next', kind: 'shield' })).status, 409, 'only L1 during the surge');
   assert.equal((await act(`seat2`, { op: 'order', kind: 'attack' })).status !== 200, true, 'no orders during the surge');
   const hp0 = { red: st.side.red.hp, blue: st.side.blue.hp };

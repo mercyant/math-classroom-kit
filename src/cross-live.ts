@@ -21,7 +21,7 @@ import { crossDivide, crossNeedsSign, crossSignOptions, crossSignSalt, leadText,
 import { CROSS_FOCUS, crossFocusById, crossLevelLabel, crossNextFocus, crossRunFocus, type CrossFocusId } from '../shared/game-focus';
 import { focusLabelHtml, focusOptionHtml } from './cross-board';
 import { DUEL_TEAM_NAME, type DuelTeam } from '../shared/duel';
-import { PVP_ROLE_NAME, PVP_TEAM_NAME, pvpMaxMs, pvpSurgeLeft, type PvpKind } from '../shared/raid-pvp';
+import { PVP_KIND_NAME, PVP_KINDS, PVP_ROLE_NAME, PVP_TEAM_NAME, pvpMaxMs, pvpSurgeLeft, type PvpKind } from '../shared/raid-pvp';
 import { captainHtml, movesHtml, pvpBoardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelKey, pvpPhase, pvpRanksHtml, pvpSurgeBonusHtml, pvpSurgeProgress, pvpRoleSvg, pvpTeamControlsHtml, rolePicker, surgeName, updatePvpBoard, type PvpLive } from './raid-pvp-ui';
 
 export interface CrossLiveHelpers {
@@ -421,7 +421,11 @@ function crossPvpCardHtml(v: CrossLiveView, now: number, m: ReturnType<typeof mo
   else if (!role) {
     body = rolePicker(pv, team, false, 'xl-role');
     mode2 = 'role';
-  } else if (it && (m === 'item' || m === 'pending' || m === 'result')) body = `${m === 'result' && cur && left === 0 ? '' : banner}${questionHtml(it, m, cool, m === 'result' ? pick(false) : undefined)}`;
+  } else if (it && (m === 'item' || m === 'pending' || m === 'result')) {
+    // 事件開始前就拿到的題（老師 12/11：作答中的題目不要被事件打斷）：先做完，照一般招式算
+    const carry = cur && it.sg === undefined && m !== 'result' ? `<div class="pvp-surge-banner carry" data-testid="pvp-carry">🌀 突發事件開始了！先把這題做完（照一般${PVP_KIND_NAME[PVP_KINDS[Math.min(2, Math.max(0, it.level - 1))]]}算），再做「${CROSS_KIND_LEVEL[cur.kind]}」</div>` : '';
+    body = `${carry || (m === 'result' && cur && left === 0 ? '' : banner)}${questionHtml(it, m, cool, m === 'result' ? pick(false) : undefined)}`;
+  }
   else {
     body = `${banner}${pick()}${cur ? '' : rolePicker(pv, team, true, 'xl-role')}`;
     mode2 = 'pick';

@@ -3,6 +3,7 @@
 // 戰況由 shared/raid-pvp.ts 依時間推算：伺服器給「某一刻」的戰況，各裝置每 0.25 秒往前推。
 // 課堂的對決（PvpView）和十字交乘對決（src/cross-live.ts）都用這裡的大螢幕、排行榜與戰況列，只是題目不同。
 import './raid-pvp.css';
+import { pvpFx } from './raid-pvp-fx';
 import type { PvpResult, PvpView } from '../shared/types';
 import {
   PVP_BOARDS,
@@ -33,6 +34,7 @@ import {
   pvpOrderReady,
   pvpOther,
   pvpUltBlockNow,
+  pvpExplain,
   type PvpBoard,
   type PvpConfig,
   type PvpEvent,
@@ -209,7 +211,8 @@ const BOARD_ICON: Record<PvpBoard, PvpRole> = { guard: 'guard', archer: 'archer'
 function rankValue(b: PvpBoard, r: PvpRankRow, l: Pick<PvpLive, 'level'>) {
   if (b === 'guard') return `<b>${r.main}</b> 秒<small>擋下 ${r.sub}</small>`;
   if (b === 'archer') return `<b>${r.main}</b> 傷害<small>${levelOf(l, 'attack')}答對 ${r.sub}</small>`;
-  return `<b>${Math.round(r.main)}</b>% 大招能量<small>大招 ${r.sub} 次</small>`;
+  // 累計的大招能量用「幾發」表示（100% 能量＝1 發），不寫成看不懂的 1271%
+  return `<b>${(Math.round(r.main / 10) / 10).toFixed(1)}</b> 發能量<small>大招 ${r.sub} 次</small>`;
 }
 export function pvpRanksHtml(l: Pick<PvpLive, 'ranks' | 'roles' | 'level'>, cls = ''): string {
   return `<div class="pvp-ranks ${cls}" data-testid="pvp-ranks">${PVP_BOARDS.map((b) => {
@@ -220,13 +223,13 @@ export function pvpRanksHtml(l: Pick<PvpLive, 'ranks' | 'roles' | 'level'>, cls 
         ? rows
             .map((r, i) => {
               const role = l.roles[String(r.seat)] || BOARD_ICON[b];
-              const stars = r.stars ? `<span class="pvp-stars" title="突發事件 2 題全對 ${r.stars} 次">${'★'.repeat(Math.min(5, r.stars))}${r.stars > 5 ? `×${r.stars}` : ''}</span>` : '';
+              const stars = r.stars ? `<span class="pvp-stars" title="突發事件 2 題全對 ${r.stars} 次">${r.stars > 2 ? `★×${r.stars}` : '★'.repeat(r.stars)}</span>` : '';
               return `<li class="t-${r.team}"><span class="pvp-rk">${i + 1}</span>${pvpRoleSvg(r.team, role, 'tiny')}<span class="pvp-who"><b>${r.seat} 號</b>${stars}${r.bonus ? `<span class="pvp-bonus" title="加分題答對 ${r.bonus} 題">✨${r.bonus}</span>` : ''}${r.challenge ? `<i class="pvp-chal" title="挑戰成功 ${r.challenge} 次：突發事件做的是自己平常最少做的一類，而且答對">🎯${r.challenge > 1 ? r.challenge : ''}</i>` : ''}</span><span class="pvp-val">${rankValue(b, r, l)}</span></li>`;
             })
             .join('')
         : '<li class="pvp-empty">還沒有人上榜</li>'
     }</ol></section>`;
-  }).join('')}<p class="pvp-rank-key">★ 突發事件 2 題全對　✨ 加分題答對　🎯 挑戰成功（做自己平常最少做的一類也答對）</p></div>`;
+  }).join('')}<p class="pvp-rank-key">★ 突發事件 2 題全對　✨ 加分題答對　🎯 挑戰成功（做自己平常最少做的一類也答對）　術者榜：蓄滿一次大招＝1 發能量</p></div>`;
 }
 
 /* ───────── 大螢幕 ───────── */
@@ -242,14 +245,15 @@ function teamCol(l: PvpLive, s: PvpState, team: PvpTeam): string {
   const cap = l.captain[team];
   const sign = l.sign[team];
   const order = pvpOrderLive(c, side, t);
-  const form = pvpFormation(side, t);
+  // 事件中戰鬥時間停在事件開始那一刻：陣型也照那一刻算（不會在事件中過期、結算後又跳回）
+  const form = pvpFormation(side, s.surge?.cur && c.surge?.pause ? s.surge.cur.at : t);
   const fTotal = Math.max(1, form.attack + form.shield + form.ultimate);
   const counts = roleCount(l, team);
   const ultLine =
     side.ultAt !== null
       ? `<span class="pvp-warn" data-testid="pvp-warn-${team}">⚠ 大招 ${Math.max(0, Math.ceil((side.ultAt - (s.surge?.cur ? s.surge.cur.at : t)) / 1000))} 秒後落下（×${side.ultX}${side.ultCut ? `，被削 ${Math.round(side.ultCut)}%` : ''}）</span>`
       : `<span>💥 大招 ${Math.round(Math.min(100, side.ult))}%${side.ult > 100 ? `＋${Math.round(side.ult - 100)}` : ''}</span>`;
-  return `<div class="pvp-team t-${team}" data-testid="pvp-team-${team}"><header><h2>${PVP_TEAM_NAME[team]}</h2><p class="pvp-sign" data-testid="pvp-sign-${team}">${cap ? `👑 隊長 ${cap} 號` : '隊長輪替中'}${sign ? `<b>「${H.esc(sign)}」</b>` : ''}</p><p class="pvp-size">${l.size[team]} 人${side.low ? '<i class="pvp-low">背水一戰</i>' : ''}</p></header><div class="pvp-castle" id="pvp-castle-${team}">${castleSvg(team)}<div class="pvp-shield-dome" style="opacity:${Math.min(0.85, side.shield / c.shieldMax + (side.shield ? 0.2 : 0)).toFixed(2)}"></div><div class="pvp-heroes">${PVP_ROLES.map((r) => `<figure title="${PVP_ROLE_NAME[team][r]}">${pvpRoleSvg(team, r)}<figcaption>${PVP_ROLE_NAME[team][r]}<b>${counts[r]}</b></figcaption></figure>`).join('')}</div></div><div class="pvp-bars"><div class="pvp-bar hp"><i style="width:${pct(side.hp, c.hp)}"></i><span>城堡 ${Math.ceil(side.hp)}（${pvpHpPct(c, s, team)}%）</span></div><div class="pvp-bar shield"><i style="width:${pct(side.shield, c.shieldMax)}"></i><span>🛡 護盾 ${Math.round(side.shield / 100) / 10} 秒${side.shield ? `・大招打來可擋 ${pvpUltBlockNow(c, side.shield)}%` : ''}</span></div><div class="pvp-bar ult ${side.ultAt !== null ? 'armed' : ''}"><i style="width:${pct(side.ultAt !== null ? 100 : side.ult, 100)}"></i>${ultLine}</div></div><div class="pvp-form" title="最近 30 秒的陣型"><span class="k-attack" style="flex:${form.attack || 0.001}">${PVP_KIND_NAME.attack} ${form.attack}</span><span class="k-shield" style="flex:${form.shield || 0.001}">${PVP_KIND_NAME.shield} ${form.shield}</span><span class="k-ultimate" style="flex:${form.ultimate || 0.001}">${PVP_KIND_NAME.ultimate} ${form.ultimate}</span>${fTotal === 1 && !form.attack && !form.shield && !form.ultimate ? '<em>陣型：等大家出招</em>' : ''}</div><p class="pvp-order ${order ? 'on' : ''}">${order ? `📣 ${PVP_ORDER_NAME[order]}（${Math.ceil((side.orderAt! + c.order.ms - t) / 1000)} 秒）` : '&nbsp;'}</p></div>`;
+  return `<div class="pvp-team t-${team}" data-testid="pvp-team-${team}"><header><h2>${PVP_TEAM_NAME[team]}</h2><p class="pvp-sign" data-testid="pvp-sign-${team}">${cap ? `👑 隊長 ${cap} 號` : '隊長輪替中'}${sign ? `<b>「${H.esc(sign)}」</b>` : ''}</p><p class="pvp-size">${l.size[team]} 人${side.low && side.hp < (c.hp * c.low) / 100 ? '<i class="pvp-low">背水一戰</i>' : ''}</p></header><div class="pvp-castle" id="pvp-castle-${team}">${castleSvg(team)}<div class="pvp-shield-dome" style="opacity:${Math.min(0.85, side.shield / c.shieldMax + (side.shield ? 0.2 : 0)).toFixed(2)}"></div><div class="pvp-heroes">${PVP_ROLES.map((r) => `<figure title="${PVP_ROLE_NAME[team][r]}">${pvpRoleSvg(team, r)}<figcaption>${PVP_ROLE_NAME[team][r]}<b>${counts[r]}</b></figcaption></figure>`).join('')}</div></div><div class="pvp-bars"><div class="pvp-bar hp"><i style="width:${pct(side.hp, c.hp)}"></i><span>城堡 ${Math.ceil(side.hp)}（${pvpHpPct(c, s, team)}%）</span></div><div class="pvp-bar shield"><i style="width:${pct(side.shield, c.shieldMax)}"></i><span>🛡 護盾 ${Math.round(side.shield / 100) / 10} 秒${side.shield ? `・大招打來可擋 ${pvpUltBlockNow(c, side.shield)}%` : ''}</span></div><div class="pvp-bar ult ${side.ultAt !== null ? 'armed' : ''}"><i style="width:${pct(side.ultAt !== null ? 100 : side.ult, 100)}"></i>${ultLine}</div></div><div class="pvp-form" title="最近 30 秒的陣型"><span class="k-attack" style="flex:${form.attack || 0.001}">${PVP_KIND_NAME.attack} ${form.attack}</span><span class="k-shield" style="flex:${form.shield || 0.001}">${PVP_KIND_NAME.shield} ${form.shield}</span><span class="k-ultimate" style="flex:${form.ultimate || 0.001}">${PVP_KIND_NAME.ultimate} ${form.ultimate}</span>${fTotal === 1 && !form.attack && !form.shield && !form.ultimate ? '<em>陣型：等大家出招</em>' : ''}</div><p class="pvp-order ${order ? 'on' : ''}">${order ? `📣 ${PVP_ORDER_NAME[order]}（${Math.ceil((side.orderAt! + c.order.ms - t) / 1000)} 秒）` : '&nbsp;'}</p>${s.t > 0 && !s.result ? `<p class="pvp-explain board" data-testid="pvp-explain-${team}">💡 ${H.esc(pvpExplain(c, s, team, t))}</p>` : ''}</div>`;
 }
 /** 突發事件：預告、進行中（兩隊即時答對率與完成人數）、剛結算（8 秒內）。 */
 function surgeHtml(l: PvpLive, s: PvpState): string {
@@ -330,6 +334,8 @@ export function updatePvpBoard(host: HTMLElement, l: PvpLive, now: number, patch
       if (e.k === 'atk' && e.team) shake(board, pvpOther(e.team), 'tap');
     }
   }
+  // 攻擊動畫（src/raid-pvp-fx.ts）：只演這一次新出現的事件，第一次畫面不重播
+  pvpFx(host, board, s, l.config, s.seq > last ? s.log.slice(-Math.min(s.seq - last, s.log.length)) : []);
   seen.set(l.id, s.seq);
 }
 function shake(board: HTMLElement, team: PvpTeam, cls = 'hit') {
@@ -426,12 +432,13 @@ export function pvpMiniHtml(l: PvpLive, team: PvpTeam, now: number): string {
     c = l.config;
   const me = s.side[team],
     foe = s.side[pvpOther(team)];
-  const alerts = pvpPhase(l, s, now) === 'on' ? pvpAlerts(c, s, team, s.t).slice(0, 2) : [];
+  const phaseNow = pvpPhase(l, s, now);
+  const alerts = phaseNow === 'on' ? pvpAlerts(c, s, team, s.t).slice(0, 2) : [];
   const lines = [0, 1].map((i) => {
     const a = alerts[i];
     return `<span class="pvp-alert-line ${a ? a.level : 'idle'}" data-testid="pvp-alert-${i}">${a ? H.esc(a.text) : i === 0 ? `${levelOf(l, 'attack')}＝普攻・${levelOf(l, 'shield')}＝護盾・${levelOf(l, 'ultimate')}＝大招` : '&nbsp;'}</span>`;
   });
-  return `<div class="pvp-mini-bars"><div class="pvp-bar hp small t-${team}"><i style="width:${pct(me.hp, c.hp)}"></i><span>我方 ${pvpHpPct(c, s, team)}%</span></div><div class="pvp-bar hp small t-${pvpOther(team)}"><i style="width:${pct(foe.hp, c.hp)}"></i><span>敵方 ${pvpHpPct(c, s, pvpOther(team))}%</span></div></div><div class="pvp-mini-info"><span>🛡 ${Math.round(me.shield / 1000)} 秒</span><span>💥 ${Math.round(Math.min(me.ult, 100))}%</span><span>敵大招 ${foe.ultAt !== null ? '⚠' : `${Math.round(Math.min(foe.ult, 100))}%`}</span><span>⏱ ${s.surge?.cur ? '暫停' : mmss(pvpLeft(l, s))}</span></div><div class="pvp-mini-alert">${lines.join('')}</div>`;
+  return `<div class="pvp-mini-bars"><div class="pvp-bar hp small t-${team}"><i style="width:${pct(me.hp, c.hp)}"></i><span>我方 ${pvpHpPct(c, s, team)}%</span></div><div class="pvp-bar hp small t-${pvpOther(team)}"><i style="width:${pct(foe.hp, c.hp)}"></i><span>敵方 ${pvpHpPct(c, s, pvpOther(team))}%</span></div></div><div class="pvp-mini-info"><span>🛡 ${Math.round(me.shield / 1000)} 秒</span><span>💥 ${Math.round(Math.min(me.ult, 100))}%</span><span>敵大招 ${foe.ultAt !== null ? '⚠' : `${Math.round(Math.min(foe.ult, 100))}%`}</span><span>⏱ ${s.surge?.cur ? '暫停' : mmss(pvpLeft(l, s))}</span></div><div class="pvp-mini-alert">${lines.join('')}</div>${phaseNow === 'on' ? `<p class="pvp-explain" data-testid="pvp-explain">💡 ${H.esc(pvpExplain(c, s, team, s.t))}</p>` : ''}`;
 }
 /** 畫面上的題目：上一次突發事件中抽的（事件已經結算，送出也不算）就當作沒有，直接回到選招。 */
 function liveQuestion(v: PvpView, s: { surge?: { done: { i: number }[] } | null }) {
@@ -481,7 +488,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
     body = `${flashOf(v)}<div class="pvp-lock" data-testid="pvp-lock">✗ 答錯了，<b data-lock-until="${m.lockUntil}">${Math.ceil((m.lockUntil - now) / 1000)}</b> 秒後再出招。看懂解析，下一題再拚！</div>`;
   } else if (m.question) {
     const q = m.question;
-    body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? `<span class="pvp-surge-tag">${myLeft(v, s, seat) ? `突發事件・還有 ${myLeft(v, s, seat)} 題` : '加分題・答對只加你的星星 ✨'}</span>` : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
+    body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? (q.sg === undefined ? `<span class="pvp-surge-tag carry" data-testid="pvp-carry">突發事件開始了！先把這題做完（照一般${PVP_KIND_NAME[q.kind]}算），再做${levelOf(l, cur.kind)}題</span>` : `<span class="pvp-surge-tag">${myLeft(v, s, seat) ? `突發事件・還有 ${myLeft(v, s, seat)} 題` : '加分題・答對只加你的星星 ✨'}</span>`) : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
       .map((o, i) => {
         const on = pvpLocal.sending?.q === q.id && pvpLocal.sending.choice === i;
         return `<button type="button" class="answer-option ${on ? 'selected' : ''}" data-action="pvp-answer" data-choice="${i}" data-tok="${q.tok ?? ''}" data-testid="pvp-option-${i}" aria-pressed="${on}" ${pvpBusy(v) ? 'disabled' : ''}><span class="option-letter">${String.fromCharCode(65 + i)}</span><span>${H.md(o)}</span></button>`;
@@ -514,7 +521,7 @@ function pvpBusyAny(run: string) {
   const p = pvpLocal.sending;
   return !!p && p.run === run && p.route === H.route();
 }
-const KIND_TIP: Record<PvpKind, string> = { attack: '打城堡；敵方有護盾先扣護盾', shield: '存護盾，擋普攻與大招', ultimate: '集滿 100% 放大招，越多人一起越強' };
+const KIND_TIP: Record<PvpKind, string> = { attack: '打對方城堡；對方有護盾要先磨掉護盾', shield: '存護盾：完全擋下普攻、減少大招傷害', ultimate: '蓄大招能量：滿了落下，打碎對方護盾再打城堡' };
 export function rolePicker(v: PvpView, team: PvpTeam, small = false, act = 'pvp-role') {
   const m = v.mine;
   const wait = m?.roleAt ? Math.max(0, Math.ceil((m.roleAt + PVP_ROLE_COOL_MS - H.serverTime()) / 1000)) : 0;

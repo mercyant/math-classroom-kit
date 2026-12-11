@@ -1493,7 +1493,7 @@ function renderSession() {
   // 同一頁、同一題重畫：記下捲動位置與正在輸入的格子，畫完放回去
   const keep = teacher ? null : keepStudentUi(`${s.id}:${index}:${a?.id ?? ''}:${studentTab}:${editing}`);
   const quizKeep = teacher ? null : saveQuizScroll();
-  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn('專注', 'stage-focus', 'quiet', 'expand', 'data-testid="stage-focus" title="簡報放大成全螢幕，保留畫筆等上課工具"')}${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showPvpBoard() ? pvpBoardHtml(pvpLiveOf(view.pvp!)) : showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div><div id="quad-live-host">${teacher && view.quad && s.quad ? quadBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}${teacher ? focusTools(index, total) : ''}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
+  app.innerHTML = `<header class="room-bar"><div class="room-identity">${teacher ? btn('返回', 'dashboard', 'icon-btn', 'back', 'aria-label="返回課程"') : `<span class="brand-mark small">${icon('sigma')}</span>`}<div><strong>${esc(teacher ? s.title : `${s.className}・${user.seat} 號`)}</strong><small>${teacher ? esc(s.className) : esc(view.lesson.title)}</small></div></div><div class="room-progress" aria-label="第 ${index + 1} 頁，共 ${total} 頁"><span>${index + 1}</span>/<span>${total}</span></div><div class="room-actions"><span id="sync-status" class="sync-status"><i></i>已連線</span>${teacher ? `${btn('專注', 'stage-focus', 'quiet', 'expand', 'data-testid="stage-focus" title="簡報放大成全螢幕，保留畫筆等上課工具"')}${btn(screen ? '一般' : '大屏', 'screen', 'quiet', 'screen', 'title="切換大屏授課"')}` : ''}${btn('', 'fullscreen', 'icon-btn', 'expand', 'aria-label="全螢幕" title="全螢幕"')}${!teacher && s.danmakuOpen && !s.ended ? btn('彈幕', 'danmaku-bar', `quiet danmaku-btn ${danmakuBar ? 'selected' : ''}`, 'spark', 'data-testid="danmaku-open"') : ''}${teacher ? '' : btn('', 'logout', 'icon-btn', 'logout', 'aria-label="登出" title="登出"')}</div></header><div class="room-main"><main class="stage-col"><article class="slide-stage" data-testid="session-slide" id="slide-stage">${slideMarkup(slide, index, total)}<div id="quiz-board-host">${teacher ? quizBoardHtml() : ''}</div><div id="raid-board-host">${showPvpBoard() ? pvpBoardHtml(pvpLiveOf(view.pvp!)) : showRaidLobby() ? raidLobbyBoardHtml() : showRaidBoard() ? raidBoardHtml(view.raid!, s.lessonId) : showRaidMap() ? raidMapHtml(view.raidMap!, s.lessonId) : ''}</div><div id="class-goal-host">${teacher ? classGoalHtml(view) : ''}</div><div id="duel-board-host">${showDuelBoard() ? duelBoardHtml(view.duel!) : ''}</div><div id="cross-live-host">${teacher && view.cross && s.cross ? crossBoardHtml() : ''}</div><div id="quad-live-host">${teacher && view.quad && s.quad ? quadBoardHtml() : ''}</div></article><nav class="slide-nav" aria-label="翻頁與白板工具">${btn('', 'prev-slide', 'icon-btn nav-btn', 'prev', `aria-label="上一頁" ${index === 0 || (!teacher && s.followTeacher) ? 'disabled' : ''}`)}${teacher ? toolbar() : ''}<div class="slide-dots">${view.lesson.slides.map((sl, i) => `<button class="${i === index ? 'active' : ''} ${sl.activity ? 'has-q' : ''} ${i === s.slideIndex && !teacher ? 'live' : ''} ${sl.pending ? 'pending' : ''}" data-action="go-slide" data-index="${i}" aria-label="第 ${i + 1} 頁${sl.phase ? `・${esc(sl.phase)}` : ''}${sl.pending ? '（老師還沒翻到）' : ''}" title="${esc(sl.pending ? '老師還沒翻到' : sl.phase || sl.title)}" ${!teacher && (s.followTeacher || i > reached) ? 'disabled' : ''}><span></span></button>`).join('')}</div>${btn('', 'next-slide', 'icon-btn nav-btn primary', 'next', `aria-label="下一頁" data-testid="next-slide" ${index === total - 1 || (!teacher && (s.followTeacher || index >= reached)) ? 'disabled' : ''}`)}${teacher ? focusTools(index, total) : ''}</nav></main><aside class="panel-col" aria-label="${teacher ? '課堂互動' : '作答區'}">${panel}</aside></div>${teacher ? '' : `<nav class="phone-tabs" aria-label="切換"><button class="${studentTab === 'slide' ? 'selected' : ''}" data-action="student-tab" data-tab="slide">${icon('book')}教材</button><button class="${studentTab === 'answer' ? 'selected' : ''}" data-action="student-tab" data-tab="answer">${icon('pen')}作答${a && s.activityOpen && (!own || editing) ? '<i class="badge-dot"></i>' : ''}</button></nav>`}<div id="buzz-root"></div><div id="danmaku-root">${teacher ? '' : danmakuStudentHtml()}</div>${teacher ? '' : keypadHtml()}`;
   const stage = document.querySelector<HTMLElement>('#slide-stage')!;
   renderBuzzLayer();
   if (!teacher) mountHandPad();
@@ -1600,6 +1600,8 @@ function studentPanel(a: Activity | undefined, index: number) {
     const html = quizCard();
     return `<div class="panel-scroll"><div id="student-answer" data-quiz-key="${esc(quizCardKey(html))}" data-quiz-q="${esc(quizQuestionKey())}">${html}</div><div id="class-events">${eventsHtml()}</div></div>`;
   }
+  if (s.raidLobby && !s.raid && !s.pvp && !s.activityOpen && !s.photoOpen)
+    return `<div class="quiet-moment raid-lobby-wait" data-testid="raid-lobby-wait">${icon('bolt')}<h2>${s.raidLobby.mode === 'pvp' ? '紅藍對決' : '魔王戰'}馬上開始！</h2><p>你已經加入了，等老師按「開始」。開始後會倒數 5 秒${s.raidLobby.mode === 'pvp' ? '，分好隊伍後先選角色' : ''}。</p></div>`;
   if (s.pkLobby?.buzz && !pkTakenSeats(s.pkLobby).has(user!.seat!)) return `<div class="panel-scroll"><div id="student-answer">${pkBuzzCard()}</div></div>`;
   if (index !== s.slideIndex)
     return `<div class="quiet-moment"><h2>自主瀏覽中</h2><p>作答只開放在老師目前的頁面。</p>${btn('回到目前頁面', 'go-slide', 'primary', 'arrow', `data-index="${s.slideIndex}"`)}</div>`;
@@ -1630,7 +1632,10 @@ function teacherPanel(a: Activity | undefined, screen: boolean) {
   // 魔王戰頁：全班合作（原本的魔王戰）或紅藍對決（2026-12-11）；進行中的那一個一直留著控制區
   const pvpOn = !!s.pvp || (onRaidPage && !s.raid && raidMode() === 'pvp');
   const modeSwitch = onRaidPage && !s.raid && !s.pvp ? `<div class="raid-mode-switch" role="group" aria-label="魔王戰模式">${(['coop', 'pvp'] as const).map((m) => `<button type="button" class="chip ${raidMode() === m ? 'selected' : ''}" data-action="raid-mode" data-mode="${m}" data-testid="raid-mode-${m}">${m === 'coop' ? '全班合作' : '紅藍對決'}</button>`).join('')}</div>` : '';
-  const raidSection = pvpOn
+  const lobby = s.raidLobby && !s.raid && !s.pvp ? s.raidLobby : null;
+  const raidSection = lobby
+    ? `<section class="quiz-tools raid-tools" id="raid-lobby-panel" data-testid="raid-lobby-panel"><header><strong>${icon('users')}等待加入・${lobby.mode === 'pvp' ? '紅藍對決' : `全班合作魔王戰（${RAID_DIFFICULTY_NAME[lobby.difficulty]}）`}</strong></header><p class="quiz-status">${lobby.seconds / 60} 分鐘・已加入 <b data-testid="raid-lobby-count">${(view!.roster || []).filter((r) => r.online).length}</b> 人</p><p class="muted small-text">學生掃大螢幕的 QR Code 加入；人到齊後按「開始」，倒數 5 秒開戰。開戰後才進來的同學${lobby.mode === 'pvp' ? '會分到人少的一隊' : '一樣可以加入'}。</p><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary', 'bolt', `data-testid="raid-lobby-go" data-lobby-at="${lobby.at}"`)}${btn('取消', 'raid-lobby-close', 'quiet', 'x', `data-testid="raid-lobby-close" data-lobby-at="${lobby.at}"`)}</div></section>`
+    : pvpOn
     ? `<section class="quiz-tools raid-tools" id="pvp-panel" data-testid="pvp-panel">${modeSwitch}<div id="pvp-panel-body">${pvpPanel()}</div></section>`
     : onRaidPage || s.raid
       ? `<section class="quiz-tools raid-tools" id="raid-panel">${modeSwitch}${raidPanel()}</section>`
@@ -2420,10 +2425,46 @@ function showRaidBoard() {
   if (!v?.raid || !v.session.raid) return false;
   return user?.role === 'student' || !!v.lesson.slides[v.session.slideIndex]?.raidPage;
 }
+/** 等待大廳（老師 12/11）：遊戲區開的魔王戰先在大螢幕上掛 QR、已加入名單與預定分隊，老師按「開始」才倒數。 */
+function showRaidLobby() {
+  const v = view;
+  return user?.role === 'teacher' && !!v?.session.raidLobby && !v.session.raid && !v.session.pvp && !!v.raidLobbyInfo && !!v.lesson.slides[v.session.slideIndex]?.raidPage;
+}
+/** 大廳 QR（依班級代碼快取；還沒產生好先顯示代碼，下一次更新就補上）。 */
+const lobbyQr: { code: string; url: string; src: string; busy: boolean } = { code: '', url: '', src: '', busy: false };
+function lobbyQrFor(code: string) {
+  if (lobbyQr.code === code && (lobbyQr.src || lobbyQr.busy)) return lobbyQr;
+  const url = new URL(location.href);
+  url.hash = '/student';
+  url.search = '';
+  url.searchParams.set('class', code);
+  Object.assign(lobbyQr, { code, url: url.href, src: '', busy: true });
+  void QRCode.toDataURL(url.href, { width: 260, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#1f2a56ff', light: '#ffffffff' } })
+    .then((src) => {
+      if (lobbyQr.code === code) lobbyQr.src = src;
+    })
+    .finally(() => {
+      if (lobbyQr.code === code) lobbyQr.busy = false;
+    });
+  return lobbyQr;
+}
+function raidLobbyBoardHtml() {
+  const v = view!,
+    lobby = v.session.raidLobby!,
+    info = v.raidLobbyInfo!;
+  const qr = lobbyQrFor(info.code);
+  const on = (v.roster || []).filter((r) => r.online).map((r) => r.seat).sort((a, b) => a - b);
+  const chip = (n: number, cls = '') => `<span class="lobby-seat ${cls}" data-seat="${n}">${n}</span>`;
+  const teams = info.teams;
+  const list = teams
+    ? `<div class="lobby-teams"><div class="lobby-team t-red" data-testid="lobby-team-red"><h3>🔥 烈焰軍團 <b>${on.filter((n) => teams[String(n)] === 'red').length}</b> 人</h3><p>${on.filter((n) => teams[String(n)] === 'red').map((n) => chip(n)).join('') || '<span class="muted">—</span>'}</p></div><div class="lobby-team t-blue" data-testid="lobby-team-blue"><h3>❄️ 寒霜軍團 <b>${on.filter((n) => teams[String(n)] === 'blue').length}</b> 人</h3><p>${on.filter((n) => teams[String(n)] === 'blue').map((n) => chip(n)).join('') || '<span class="muted">—</span>'}</p></div></div><p class="muted small-text">預定分隊：依學習紀錄蛇形分隊，按「開始」時定案；開戰後才加入的同學分到人少的一隊。</p>`
+    : `<p class="lobby-list">${on.map((n) => chip(n)).join('') || '<span class="muted">還沒有人加入</span>'}</p>`;
+  return `<section class="raid-lobby-board" data-testid="raid-lobby-board"><header><h2>${lobby.mode === 'pvp' ? '⚔ 紅藍魔王對決' : '🐉 全班合作魔王戰'}・等待加入</h2><p>${lobby.seconds / 60} 分鐘${lobby.mode === 'coop' ? `・${RAID_DIFFICULTY_NAME[lobby.difficulty]}` : ''}・老師按「開始」後倒數 5 秒開戰</p></header><div class="lobby-body"><div class="lobby-join">${qr.src ? `<img src="${qr.src}" width="220" height="220" alt="學生入口 QR Code" data-testid="lobby-qr">` : '<div class="lobby-qr-wait"></div>'}<p>班級代碼 <code class="class-code" data-testid="lobby-code">${esc(info.code)}</code></p><p class="lobby-url">${esc(qr.url)}</p></div><div class="lobby-who"><h3>已加入 <b data-testid="lobby-count">${on.length}</b> 人</h3>${list}</div></div><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary big', 'bolt', `data-testid="lobby-go" data-lobby-at="${lobby.at}"`)}</div></section>`;
+}
 /** 冒險地圖：老師在魔王戰那一頁、還沒開戰（或已經關閉）時顯示。 */
 function showRaidMap() {
   const v = view;
-  return user?.role === 'teacher' && !!v?.raidMap && !v.session.raid && !!v.lesson.slides[v.session.slideIndex]?.raidPage;
+  return user?.role === 'teacher' && !!v?.raidMap && !v.session.raid && !v.session.raidLobby && !!v.lesson.slides[v.session.slideIndex]?.raidPage;
 }
 function raidPanel() {
   const v = view!;
@@ -2444,7 +2485,17 @@ function refreshRaid() {
   const host = document.querySelector<HTMLElement>('#raid-board-host');
   {
     if (host && !showPvpBoard()) {
-      if (showRaidBoard()) {
+      if (showRaidLobby()) {
+        const html = raidLobbyBoardHtml();
+        if (host.dataset.lobby !== html || !host.querySelector('[data-testid="raid-lobby-board"]')) {
+          host.dataset.lobby = html;
+          host.innerHTML = html;
+        }
+        const cnt = document.querySelector('[data-testid="raid-lobby-count"]');
+        const n = String((v.roster || []).filter((r) => r.online).length);
+        if (cnt && cnt.textContent !== n) cnt.textContent = n;
+      } else if (showRaidBoard()) {
+        delete host.dataset.lobby;
         if (!host.querySelector('[data-testid="raid-board"]')) {
           host.innerHTML = raidBoardHtml(v.raid!, v.session.lessonId);
           wireArt(host);
@@ -2460,6 +2511,7 @@ function refreshRaid() {
           wireArt(host);
         }
       } else if (host.innerHTML && !showPvpBoard()) host.innerHTML = '';
+      if (!showRaidLobby()) delete host.dataset.lobby;
     }
   }
   if (user.role === 'teacher') {
@@ -2514,6 +2566,8 @@ function refreshRaid() {
 }
 setInterval(() => {
   if (view?.raid && view.session.raid) refreshRaid();
+  // 等待大廳：QR 產生好、學生陸續加入（輪詢更新名冊）都要重畫
+  else if (view?.session.raidLobby && document.querySelector('#raid-board-host')) refreshRaid();
 }, 250);
 
 /* ───────────── 紅藍魔王對決（src/raid-pvp-ui.ts） ───────────── */
@@ -3266,7 +3320,7 @@ function viewSignature(v: SessionView) {
   const s = v.session;
   // 學生端：自己被派到（或結束）補救練習也要整個重畫
   const mine = user?.role === 'student' ? (v.practice?.entries.length ?? 0) : '';
-  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.pvp?.id ?? ''}/${s.pvp?.endedAt ?? ''}`, `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, `${s.quad?.id ?? ''}/${s.quad?.endedAt ?? ''}/${s.quad?.pausedAt ?? ''}/${s.quad?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
+  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.pvp?.id ?? ''}/${s.pvp?.endedAt ?? ''}`, s.raidLobby ? `${s.raidLobby.mode}/${s.raidLobby.at}` : '', `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, `${s.quad?.id ?? ''}/${s.quad?.endedAt ?? ''}/${s.quad?.pausedAt ?? ''}/${s.quad?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
 }
 function gradesSignature(v: SessionView) {
   return v.grades.map((g) => `${g.answerId}:${g.total}:${g.released}:${g.gradedAt}`).sort().join('|');
@@ -3436,7 +3490,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       view = n;
       studentSlide = n.session.slideIndex;
       draft = [];
-      if (n.session.activityOpen) studentTab = 'answer';
+      if (n.session.activityOpen || n.session.raidLobby || n.session.pvp) studentTab = 'answer';
       cheerIfCorrect(n, true); // 重新整理時不重播
       renderSession();
       updateSync(true);
@@ -3456,6 +3510,8 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       const opened = n.session.activityOpen && (!view.session.activityOpen || changed);
       const newQuiz = !!n.session.quiz && n.session.quiz.id !== view.session.quiz?.id;
       const newRaid = !!n.session.raid && n.session.raid.id !== view.session.raid?.id;
+      const newLobby = !!n.session.raidLobby && n.session.raidLobby.at !== view.session.raidLobby?.at;
+      const newPvp = !!n.session.pvp && n.session.pvp.id !== view.session.pvp?.id;
       const prevDuel = view.session.duel?.id;
       if (newRaid && user.role === 'student') {
         studentTab = 'answer';
@@ -3489,6 +3545,8 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       if (opened && user.role === 'student') studentTab = 'answer';
       // 魔王戰、步驟格鬥開始：直接到作答區（和換頁同時到也一樣）
       if ((newRaid || (!!n.session.duel && n.session.duel.id !== prevDuel)) && user.role === 'student') studentTab = 'answer';
+      // 等待大廳開了、紅藍對決開始：手機也直接到作答區（等待卡、選角色都在那裡）
+      if ((newLobby || newPvp) && user.role === 'student') studentTab = 'answer';
       // 新的一次測驗／PK／錯題練習：清掉上一次的提示，從第 1 題開始
       if (newQuiz && user.role === 'student') {
         studentTab = 'answer';
@@ -3518,7 +3576,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       if (user.role === 'student') mergeQuadPush(n, view);
       view = n;
       if (quizChanged && !busy) refreshQuiz();
-      if (n.raid && !busy) refreshRaid();
+      if ((n.raid || n.session.raidLobby !== undefined) && !busy) refreshRaid();
       if ((n.pvp || document.querySelector('[data-testid="pvp-board"]')) && !busy) refreshPvp();
       if (n.duel && !busy) refreshDuel();
       if ((n.cross || document.querySelector('#cross-live-host')?.innerHTML) && !busy) refreshCross();
@@ -3650,6 +3708,8 @@ async function loadStudent() {
     view = result as SessionView;
     studentSlide = view.session.slideIndex;
     draft = [];
+    // 掃 QR 進來時大廳或紅藍對決已經開了：手機直接到作答區（等待卡、選角色）
+    if (view.session.raidLobby || view.session.pvp) studentTab = 'answer';
     // 十字交乘：先依這一次的路由／課堂／場次重設本機狀態，舊路由的「判定中」或判定不會先畫出來
     crossEnsureScope(view);
     quadEnsureScope(view);
@@ -4501,6 +4561,10 @@ async function action(el: HTMLElement) {
     case 'raid-end':
     case 'raid-close':
       return control(act);
+    case 'raid-lobby-go':
+    case 'raid-lobby-close':
+      // 按鈕綁著畫出它時的大廳：別的分頁已經換成另一個大廳時伺服器回 409
+      return control(act, { lobbyAt: Number(el.dataset.lobbyAt) });
     case 'raid-mode':
       prefs.set('raidMode', el.dataset.mode === 'pvp' ? 'pvp' : 'coop');
       return renderSession();

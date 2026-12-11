@@ -587,3 +587,62 @@ test('大螢幕「大招打來可擋」先扣碎盾再算，和結算一致（Co
   const old = C({ shatter: 50 });
   assert.equal(P.pvpUltBlockNow(old, 11_000), 10);
 });
+
+test('突發事件（老師 12/11）：事件開始前拿到的題目在事件中送出（pre），照一般招式算，不算事件題', () => {
+  const c = S(3);
+  const at = P.pvpSurgePlan(c, 0);
+  const base = [ans(1000, 1, 'red', 'attack', true, 5), ans(1100, 9, 'blue', 'attack', true, 5)];
+  const before = P.pvpReplay(c, base, at + 1000);
+  assert.ok(before.surge.cur, '事件進行中');
+  // 一般作答（沒有 pre）在事件中不打城堡
+  const plain = P.pvpReplay(c, [...base, ans(at + 1000, 2, 'red', 'shield', true, 5)], at + 1000);
+  assert.equal(plain.side.blue.hp, before.side.blue.hp);
+  // pre：照一般普攻打到對方城堡，不算事件題
+  const carried = P.pvpReplay(c, [...base, ans(at + 1000, 2, 'red', 'shield', true, 5, { pre: true }), ans(at + 1200, 3, 'red', 'attack', true, 5, { pre: true })], at + 1200);
+  assert.ok(carried.side.red.shield > before.side.red.shield, '護盾照一般算');
+  assert.ok(carried.side.blue.hp < before.side.blue.hp, '普攻照一般打城堡');
+  assert.equal(carried.surge.cur.by['2'], undefined, '不算事件題');
+  assert.equal(carried.surge.cur.by['3'], undefined);
+  assert.ok(carried.surge.cur, '事件繼續');
+});
+
+test('突發事件：事件中送出的事件前題目照「事件開始那一刻」算（大招預告結算後照樣 10 秒、不會多等）', () => {
+  const c = S(5);
+  const at = P.pvpSurgePlan(c, 0);
+  // 紅隊先把大招能量集到接近滿
+  const base = [];
+  for (let i = 0; i < 400; i++) {
+    base.push(ans(1000 + i, 1 + (i % 5), 'red', 'ultimate', true, 5));
+    const st = P.pvpReplay(c, base, 1000 + i);
+    if (st.side.red.ult >= 90 || st.side.red.ultAt !== null) break;
+  }
+  const pre = P.pvpReplay(c, base, at + 500);
+  assert.equal(pre.side.red.ultAt, null, "還沒放大招"); assert.ok(pre.surge.cur, "事件進行中");
+  const acts = [...base];
+  let t = at + 20_000;
+  let st;
+  for (let i = 0; i < 20; i++) {
+    acts.push(ans(t, 1 + (i % 5), 'red', 'ultimate', true, 5, { pre: true }));
+    st = P.pvpReplay(c, acts, t);
+    if (st.side.red.ultAt !== null) break;
+    t += 10;
+  }
+  assert.notEqual(st.side.red.ultAt, null, '事件中照一般招式集滿大招');
+  assert.equal(st.side.red.ultAt - st.surge.cur.at, c.warnMs, '預告從事件開始那一刻算');
+});
+
+test('突發事件：新場次（surge.pause）事件中近期出招的時間窗也暫停；舊場次沒有這個設定，重播照舊規則', () => {
+  const neu = S(7);
+  const old = { ...neu, surge: { ...neu.surge } };
+  delete old.surge.pause;
+  const at = P.pvpSurgePlan(neu, 0);
+  const acts = [ans(at - 2000, 1, 'red', 'attack', true, 5), ans(at - 1000, 9, 'blue', 'attack', true, 5)];
+  const end = at + P.pvpSurgeMax(neu, 'attack') + 1000;
+  const a = P.pvpReplay(neu, acts, end);
+  const b = P.pvpReplay(old, acts, end);
+  assert.equal(a.surge.done.length, 1);
+  assert.equal(b.surge.done.length, 1);
+  const dur = a.surge.done[0].end - a.surge.done[0].at;
+  assert.equal(a.side.red.recent[0].t, at - 2000 + dur, 'shifted by the pause');
+  assert.equal(b.side.red.recent[0].t, at - 2000, 'old runs replay unchanged');
+});
