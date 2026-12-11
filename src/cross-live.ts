@@ -300,7 +300,10 @@ export function crossLiveGameCardHtml(sessions: Session[]): string {
 function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
   const it = v.mine?.item;
   if (!it || it.sg === undefined || !v.pvp) return it;
-  return pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
+  if (!pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg)) return it;
+  // 事件已經結算：從本機拿掉（之後時鐘被較早的快照往回校準，也不會再出現）
+  delete v.mine!.item;
+  return undefined;
 }
 function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   const runId = v.run.id;

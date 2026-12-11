@@ -95,15 +95,18 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       const r = await D.api<PvpAnswerResult & { revision?: number }>(path, 'POST', { runId: run, op: 'answer', choice, q: q.id, tok: q.tok });
       if (!live()) return;
       const m = mine();
-      // 畫面上已經是另一題（另一個分頁換過題）：這一題的回饋與音效不再顯示
-      const newer = !!m.question && !(m.question.id === q.id && m.question.tok === q.tok);
+      const ok = fresh(r.revision);
+      // 畫面上已經是另一題（另一個分頁換過題）、或較新的畫面已經是另一次作答的冷卻（另一個分頁答完別題）：
+      // 這一題的回饋與音效不再顯示，免得和別題的結果混在一起
+      const otherLock = !ok && !!m.lockUntil && m.lockUntil > Date.now() && m.lockUntil !== r.lockUntil;
+      const newer = (!!m.question && !(m.question.id === q.id && m.question.tok === q.tok)) || otherLock;
       if (!newer) {
         if (r.correct) D.playCorrect();
         pvpLocal.flash = pvpFlashHtml(r, q.options);
         pvpLocal.flashRun = run;
       }
       // 題目與冷卻：回應比畫面上的狀態舊（別人的操作推送先到）就以推送為準
-      if (fresh(r.revision)) {
+      if (ok) {
         if (!newer) delete m.question;
         if (r.lockUntil) m.lockUntil = r.lockUntil;
       }
