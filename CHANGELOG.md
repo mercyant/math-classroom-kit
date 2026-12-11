@@ -1,6 +1,13 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-11（Worker 版本 4e1b63bd；第 4 章對戰：公式解不被截、平方形式直接開平方、不洩漏題型，main d5cea56）
+
+- 老師在 86 吋大屏（1920×1080）試玩回報三件事。部署前線上版本 ddc268bb（回退：`npx wrangler rollback ddc268bb-ddf1-4335-9e56-b49d5246a62a --env production`）。`npm run check` 338／338；e2e quad-duel 25／25、stage-focus＋games＋cross-duel＋mastery 29／29。正式站首頁、`/m/` 200，登入頁無 console error，前端 index-DOf2Q9mk.js 含新版面。
+- 公式解代入那一步依半邊實際寬度自動縮小（格子至少 44px），高度不夠時收起舊算式、縮小答案卡（1920×960 等答案卡下排原本被切掉）。
+- (px＋q)²＝r、ax²＝b 選配方法直接從原式開平方（□x＋□＝±√□），配方法與開平方都給 ★；√ 格放負數不算對。
+- 題號只寫「第 N 題」；題型、最佳做法、★ 等對手也選好同一題的方法才公布。細節見 docs/REVIEW-2026-12-11-quad-fit.md。
+
 ## 已部署 — 2026-12-11（Worker 版本 ddc268bb；紅藍對決平衡調整，老師「測完直接照你的建議，直接部署」）
 
 - 從主資料夾 main edbc62c 部署。部署前線上版本 25d9de95（回退：`npx wrangler rollback 25d9de95-bde3-4a67-b6a5-5599ead05f72 --env production`；回到紅藍對決上線前：`npx wrangler rollback 3b847e43-2fcf-48e1-8159-a46fc0ce682c --env production`）。部署前：`npm run check` 336／336；e2e 紅藍／十字／對戰／配對／魔王 50／50。冒煙：首頁、`/m/`、`/api/config` 200，`/api/mastery` 401（未登入，正常）；前端 index-CGIxhZVA.js 與本機建置相同，含新用語與可擋 % 修正；登入頁無 console error。
