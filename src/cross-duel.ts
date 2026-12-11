@@ -40,6 +40,8 @@ import {
 } from '../shared/cross-duel';
 import { createCrossPad, type CrossPad } from './cross-pad';
 import { crossModeSwitchHtml, focusOptionHtml } from './cross-board';
+import { createDuelMatcher } from './duel-match-ui';
+import { recommendedCrossFocus } from '../shared/duel-match';
 
 type Phase = 'setup' | 'countdown' | 'play' | 'paused' | 'over';
 const minutes = (t: number) => (t % 60 === 0 ? `${t / 60} 分鐘` : `${t} 秒`);
@@ -90,13 +92,30 @@ export function renderCrossDuel(app: HTMLElement, route: string): void {
   let settled = 0;
 
   const sideHtml = (s: CrossDuelSide) =>
-    `<section class="xd-side ${s === 'L' ? 'red' : 'blue'}" data-side="${s}" data-testid="xd-side-${s}" aria-label="${CROSS_DUEL_SIDE_LABEL[s]}"><header class="xd-side-head"><strong>${CROSS_DUEL_SIDE_LABEL[s]}</strong><span class="xd-count" aria-live="polite">答對 <b data-testid="xd-score-${s}">0</b> 題</span></header><div class="xd-pad cx-pad" id="xd${s}-host" data-testid="xd-pad-${s}"></div></section>`;
+    `<section class="xd-side ${s === 'L' ? 'red' : 'blue'}" data-side="${s}" data-testid="xd-side-${s}" aria-label="${CROSS_DUEL_SIDE_LABEL[s]}"><header class="xd-side-head"><strong id="xd-side-label-${s}" data-testid="xd-side-label-${s}">${CROSS_DUEL_SIDE_LABEL[s]}</strong><span class="xd-count" aria-live="polite">答對 <b data-testid="xd-score-${s}">0</b> 題</span></header><div class="xd-pad cx-pad" id="xd${s}-host" data-testid="xd-pad-${s}"></div></section>`;
   const focusButtons = () =>
     CROSS_FOCUS.map((f) => `<button type="button" class="fx-option ${f.id === focus ? 'selected' : ''}" data-xd="focus" data-focus="${f.id}" data-testid="xd-focus-${f.id}" aria-pressed="${f.id === focus}" aria-label="${esc(f.label)}">${focusOptionHtml(f)}</button>`).join('');
 
+  const matcher = createDuelMatcher({
+    prefix: 'xd',
+    onSuggestDifficulty(avgScore) {
+      focus = recommendedCrossFocus(avgScore);
+      root.querySelectorAll<HTMLElement>('[data-xd="focus"]').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.focus === focus);
+        b.setAttribute('aria-pressed', String(b.dataset.focus === focus));
+      });
+      const brd = root.querySelector<HTMLAnchorElement>('#xd-setup-board');
+      if (brd) brd.href = `#/games/cross?focus=${focus}`;
+    },
+    onStartNextPair() {
+      startRound(randomSeed());
+    },
+  });
+
   app.className = 'cross-app cross-duel-app';
-  app.innerHTML = `<div class="xd-root" id="xd-root" data-testid="cross-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>十字交乘<small>雙人對戰</small></h1><span id="xd-mode-host">${crossModeSwitchHtml('duel', focus)}</span><span class="xd-focus-tag" id="xd-focus-tag" data-testid="xd-focus-tag"></span><div class="xd-timer" id="xd-timer" data-testid="xd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-xd="pause" id="xd-pause" data-testid="xd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-xd="end" id="xd-end" data-testid="xd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-xd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena" id="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="xd-setup" data-testid="xd-setup"><div class="xd-panel"><h2>雙人大屏對戰</h2><p>左右兩位同學同時作答，兩邊的題目數字不同、難度一樣。時間內答對題數多的獲勝。</p><h3>重點</h3><div class="fx-picker xd-focus-pick" role="group" aria-label="選擇重點" id="xd-focus-pick">${focusButtons()}</div><h3>時間</h3>${timePickerHtml('xd-time', time)}<button type="button" class="btn primary xd-start" data-xd="start" data-testid="xd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="xd-setup-back">${icon('back')}<span>返回遊戲活動</span></a><a class="btn quiet" id="xd-setup-board" href="#/games/cross?focus=${focus}" data-testid="xd-setup-board">${icon('grid')}<span>改用單人大板</span></a></div></div></div><div class="xd-overlay xd-countdown" id="xd-countdown" data-testid="xd-countdown" hidden><span id="xd-count-num" data-testid="xd-count-num"></span></div><div class="xd-overlay xd-paused" id="xd-paused" data-testid="xd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-xd="resume" data-testid="xd-resume">${icon('play')}<span>繼續</span></button></div></div><div class="xd-overlay xd-result" id="xd-result" data-testid="xd-result" hidden><div class="xd-panel"><p class="xd-result-kicker">時間到</p><h2 id="xd-result-title" data-testid="xd-result-title"></h2><div class="xd-result-scores"><div class="red"><span>${CROSS_DUEL_SIDE_LABEL.L}</span><b data-testid="xd-final-L">0</b><small>題</small></div><div class="blue"><span>${CROSS_DUEL_SIDE_LABEL.R}</span><b data-testid="xd-final-R">0</b><small>題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-xd="again" data-testid="xd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" data-xd="menu" data-testid="xd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
+  app.innerHTML = `<div class="xd-root" id="xd-root" data-testid="cross-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>十字交乘<small>雙人對戰</small></h1><span id="xd-mode-host">${crossModeSwitchHtml('duel', focus)}</span><span class="xd-focus-tag" id="xd-focus-tag" data-testid="xd-focus-tag"></span><div class="xd-timer" id="xd-timer" data-testid="xd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-xd="pause" id="xd-pause" data-testid="xd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-xd="end" id="xd-end" data-testid="xd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-xd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena" id="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="xd-setup" data-testid="xd-setup"><div class="xd-panel"><h2>雙人大屏對戰</h2><p>左右兩位同學同時作答，兩邊的題目數字不同、難度一樣。時間內答對題數多的獲勝。</p>${matcher.panelHtml()}<h3>重點</h3><div class="fx-picker xd-focus-pick" role="group" aria-label="選擇重點" id="xd-focus-pick">${focusButtons()}</div><h3>時間</h3>${timePickerHtml('xd-time', time)}<button type="button" class="btn primary xd-start" data-xd="start" data-testid="xd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="xd-setup-back">${icon('back')}<span>返回遊戲活動</span></a><a class="btn quiet" id="xd-setup-board" href="#/games/cross?focus=${focus}" data-testid="xd-setup-board">${icon('grid')}<span>改用單人大板</span></a></div></div></div><div class="xd-overlay xd-countdown" id="xd-countdown" data-testid="xd-countdown" hidden><span id="xd-count-num" data-testid="xd-count-num"></span></div><div class="xd-overlay xd-paused" id="xd-paused" data-testid="xd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-xd="resume" data-testid="xd-resume">${icon('play')}<span>繼續</span></button></div></div><div class="xd-overlay xd-result" id="xd-result" data-testid="xd-result" hidden><div class="xd-panel"><p class="xd-result-kicker">時間到</p><h2 id="xd-result-title" data-testid="xd-result-title"></h2><div class="xd-result-scores"><div class="red"><span id="xd-result-name-L">${CROSS_DUEL_SIDE_LABEL.L}</span><b data-testid="xd-final-L">0</b><small>題</small></div><div class="blue"><span id="xd-result-name-R">${CROSS_DUEL_SIDE_LABEL.R}</span><b data-testid="xd-final-R">0</b><small>題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-xd="again" data-testid="xd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" id="xd-next-pair" data-dm-act="next-pair" data-testid="xd-next-pair" hidden>${icon('users')}<span>換下一組同級對手</span></button><button type="button" class="btn secondary" data-xd="menu" data-testid="xd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
   const root = app.querySelector<HTMLElement>('#xd-root')!;
+  matcher.bind(root);
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const alive = () => root.isConnected;
 
@@ -127,6 +146,7 @@ export function renderCrossDuel(app: HTMLElement, route: string): void {
     window.removeEventListener('pageshow', recheck);
     window.removeEventListener('hashchange', onHash);
     if (hookWin.__crossDuelTest?.owner === root) delete hookWin.__crossDuelTest;
+    matcher.teardown();
   };
   // 換頁（hashchange；replaceState 不會觸發）＝要離開這個畫面了（main.ts 可能非同步才重畫 #app）：立刻撤掉
   const onHash = () => teardown();
@@ -189,6 +209,7 @@ export function renderCrossDuel(app: HTMLElement, route: string): void {
   }
   /** 開一局：新的題目串、分數歸零、倒數 3-2-1 */
   function startRound(newSeed: number) {
+    matcher.markCurrentPlayed();
     stopTimers();
     round++;
     seed = newSeed;
@@ -270,7 +291,12 @@ export function renderCrossDuel(app: HTMLElement, route: string): void {
     const w = crossDuelWinner(score);
     root.dataset.winner = w;
     $('#xd-result').dataset.winner = w;
-    $('#xd-result-title').textContent = crossDuelResultText(score);
+    const lb = matcher.labels();
+    $('#xd-result-title').textContent =
+      w === 'tie' || !matcher.hasActivePair()
+        ? crossDuelResultText(score)
+        : `${lb[w]}獲勝！${score.L} 比 ${score.R}`;
+    matcher.syncResultActions(root);
     $('.xd-result-kicker').textContent = timer.over(now()) ? '時間到' : '對戰結束';
     for (const s of CROSS_DUEL_SIDES) $(`[data-testid="xd-final-${s}"]`).textContent = String(score[s]);
     $('[data-xd="again"]').focus();

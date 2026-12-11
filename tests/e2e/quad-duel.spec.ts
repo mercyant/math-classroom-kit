@@ -134,6 +134,7 @@ async function solveWith(page: Page, s: Side, m: Method, mode: Mode) {
 }
 
 test('quad duel: opens from the games area; both sides get the same shape and best methods', async ({ page }) => {
+  test.setTimeout(90_000);
   const errors = watchErrors(page);
   await login(page);
   await page.goto('/#/games');

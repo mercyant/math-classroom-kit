@@ -959,6 +959,102 @@
 .xd-setup-links .btn {
   min-height: 48px;
 }
+/* 程度分級與相近對手配對面板（src/duel-match-ui.ts） */
+.dm-box {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.dm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dm-lbl {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-2);
+  min-width: 90px;
+}
+.dm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dm-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dm-chip.selected {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.dm-tier-S.selected { background: #166534; border-color: #166534; }
+.dm-tier-A.selected { background: #1d4ed8; border-color: #1d4ed8; }
+.dm-tier-B.selected { background: #b45309; border-color: #b45309; }
+.dm-tier-C.selected { background: #b91c1c; border-color: #b91c1c; }
+.dm-pick-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+@media (max-width: 720px) {
+  .dm-pick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.dm-side {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.dm-red span { color: var(--cross-team-red); }
+.dm-blue span { color: #2f80ed; }
+.dm-side select {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #fff;
+}
+.dm-mid-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.dm-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.dm-hint, .dm-status {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.dm-status {
+  font-weight: 700;
+  color: #0f172a;
+}
 .xd-countdown {
   background: #1f2a5699;
   backdrop-filter: blur(10px);

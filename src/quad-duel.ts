@@ -47,6 +47,8 @@ import {
   type QuadType,
 } from '../shared/quad-duel';
 import { answerStep, judgeStep, quadPlan, type QuadPlan, type QuadStep, type QuadTile, type StepSeg } from '../shared/quad-steps';
+import { createDuelMatcher } from './duel-match-ui';
+import { recommendedQuadTypes } from '../shared/duel-match';
 
 type Phase = 'setup' | 'countdown' | 'play' | 'paused' | 'over';
 const SIDES: QuadSide[] = ['L', 'R'];
@@ -168,16 +170,34 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
   const now = () => performance.now();
 
   const sideHtml = (s: QuadSide) =>
-    `<section class="xd-side qd-side ${s === 'L' ? 'red' : 'blue'}" data-side="${s}" data-testid="qd-side-${s}" aria-label="${CROSS_DUEL_SIDE_LABEL[s]}"><header class="xd-side-head"><strong>${CROSS_DUEL_SIDE_LABEL[s]}</strong><span class="xd-count" aria-live="polite">答對 <b data-testid="qd-score-${s}">0</b> 題　<span class="qd-star-count">★ <b data-testid="qd-stars-${s}">0</b></span></span></header><div class="qd-pad" id="qd${s}-pad" data-testid="qd-pad-${s}"><div class="qd-top"><div class="qd-kind" data-testid="qd-kind-${s}"></div><div class="qd-eq" data-testid="qd-eq-${s}"></div></div><div class="qd-body" data-testid="qd-body-${s}"></div><div class="qd-feedback" data-testid="qd-feedback-${s}" role="status" aria-live="polite"></div></div></section>`;
+    `<section class="xd-side qd-side ${s === 'L' ? 'red' : 'blue'}" data-side="${s}" data-testid="qd-side-${s}" aria-label="${CROSS_DUEL_SIDE_LABEL[s]}"><header class="xd-side-head"><strong id="qd-side-label-${s}" data-testid="qd-side-label-${s}">${CROSS_DUEL_SIDE_LABEL[s]}</strong><span class="xd-count" aria-live="polite">答對 <b data-testid="qd-score-${s}">0</b> 題　<span class="qd-star-count">★ <b data-testid="qd-stars-${s}">0</b></span></span></header><div class="qd-pad" id="qd${s}-pad" data-testid="qd-pad-${s}"><div class="qd-top"><div class="qd-kind" data-testid="qd-kind-${s}"></div><div class="qd-eq" data-testid="qd-eq-${s}"></div></div><div class="qd-body" data-testid="qd-body-${s}"></div><div class="qd-feedback" data-testid="qd-feedback-${s}" role="status" aria-live="polite"></div></div></section>`;
   const typeButtons = () =>
     QUAD_TYPES.map((t) => {
       const on = types.includes(t);
       return `<button type="button" class="fx-option ${on ? 'selected' : ''}" data-qd="type" data-type="${t}" data-testid="qd-type-${t}" aria-pressed="${on}" aria-label="${esc(QUAD_TYPE_LABEL[t])}">${typeOptionHtml(t)}</button>`;
     }).join('');
 
+  const matcher = createDuelMatcher({
+    prefix: 'qd',
+    onSuggestDifficulty(avgScore) {
+      types = recommendedQuadTypes(avgScore);
+      root.querySelectorAll<HTMLElement>('[data-qd="type"]').forEach((b) => {
+        const on = types.includes(b.dataset.type as QuadType);
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      syncStart();
+    },
+    onStartNextPair() {
+      if (!types.length) return;
+      startRound(randomSeed());
+    },
+  });
+
   app.className = 'cross-app cross-duel-app quad-duel-app';
-  app.innerHTML = `<div class="xd-root qd-root" id="qd-root" data-testid="quad-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>解一元二次方程式<small>雙人對戰</small></h1><span class="xd-focus-tag" id="qd-focus-tag" data-testid="qd-focus-tag"></span><div class="xd-timer" id="qd-timer" data-testid="qd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-qd="pause" id="qd-pause" data-testid="qd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-qd="end" id="qd-end" data-testid="qd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-qd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="qd-setup" data-testid="qd-setup"><div class="xd-panel"><h2>解一元二次方程式・雙人對戰</h2><p>左右兩位同學同時解方程式，兩邊數字不同、題型一樣。先選方法，再用拖拉做出計算過程，最後把答案卡拖進答案框；選錯方法、填錯會凍結幾秒。答對多的獲勝，題數一樣比 ★（用最佳做法答對才有 ★）。</p><h3>題型<small>（可複選，題型＝這題的最佳做法）</small></h3><div class="fx-picker xd-focus-pick qd-type-pick" role="group" aria-label="選擇題型（可複選）" id="qd-type-pick">${typeButtons()}</div><p class="qd-types-hint" id="qd-types-hint" data-testid="qd-types-hint" role="status" aria-live="polite"></p><h3>時間</h3>${timePickerHtml('qd-time', time)}<button type="button" class="btn primary xd-start" data-qd="start" data-testid="qd-start" id="qd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="qd-setup-back">${icon('back')}<span>返回遊戲活動</span></a></div></div></div><div class="xd-overlay xd-countdown" id="qd-countdown" data-testid="qd-countdown" hidden><span id="qd-count-num"></span></div><div class="xd-overlay xd-paused" id="qd-paused" data-testid="qd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-qd="resume" data-testid="qd-resume">${icon('play')}<span>繼續</span></button></div></div><div class="xd-overlay xd-result" id="qd-result" data-testid="qd-result" hidden><div class="xd-panel"><p class="xd-result-kicker" id="qd-result-kicker">時間到</p><h2 id="qd-result-title" data-testid="qd-result-title"></h2><div class="xd-result-scores"><div class="red"><span>${CROSS_DUEL_SIDE_LABEL.L}</span><b data-testid="qd-final-L">0</b><small data-testid="qd-final-detail-L">題</small></div><div class="blue"><span>${CROSS_DUEL_SIDE_LABEL.R}</span><b data-testid="qd-final-R">0</b><small data-testid="qd-final-detail-R">題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-qd="again" data-testid="qd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" data-qd="menu" data-testid="qd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
+  app.innerHTML = `<div class="xd-root qd-root" id="qd-root" data-testid="quad-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>解一元二次方程式<small>雙人對戰</small></h1><span class="xd-focus-tag" id="qd-focus-tag" data-testid="qd-focus-tag"></span><div class="xd-timer" id="qd-timer" data-testid="qd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-qd="pause" id="qd-pause" data-testid="qd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-qd="end" id="qd-end" data-testid="qd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-qd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="qd-setup" data-testid="qd-setup"><div class="xd-panel"><h2>解一元二次方程式・雙人對戰</h2><p>左右兩位同學同時解方程式，兩邊數字不同、題型一樣。先選方法，再用拖拉做出計算過程，最後把答案卡拖進答案框；選錯方法、填錯會凍結幾秒。答對多的獲勝，題數一樣比 ★（用最佳做法答對才有 ★）。</p>${matcher.panelHtml()}<h3>題型<small>（可複選，題型＝這題的最佳做法）</small></h3><div class="fx-picker xd-focus-pick qd-type-pick" role="group" aria-label="選擇題型（可複選）" id="qd-type-pick">${typeButtons()}</div><p class="qd-types-hint" id="qd-types-hint" data-testid="qd-types-hint" role="status" aria-live="polite"></p><h3>時間</h3>${timePickerHtml('qd-time', time)}<button type="button" class="btn primary xd-start" data-qd="start" data-testid="qd-start" id="qd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="qd-setup-back">${icon('back')}<span>返回遊戲活動</span></a></div></div></div><div class="xd-overlay xd-countdown" id="qd-countdown" data-testid="qd-countdown" hidden><span id="qd-count-num"></span></div><div class="xd-overlay xd-paused" id="qd-paused" data-testid="qd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-qd="resume" data-testid="qd-resume">${icon('play')}<span>繼續</span></button></div></div><div class="xd-overlay xd-result" id="qd-result" data-testid="qd-result" hidden><div class="xd-panel"><p class="xd-result-kicker" id="qd-result-kicker">時間到</p><h2 id="qd-result-title" data-testid="qd-result-title"></h2><div class="xd-result-scores"><div class="red"><span id="qd-result-name-L">${CROSS_DUEL_SIDE_LABEL.L}</span><b data-testid="qd-final-L">0</b><small data-testid="qd-final-detail-L">題</small></div><div class="blue"><span id="qd-result-name-R">${CROSS_DUEL_SIDE_LABEL.R}</span><b data-testid="qd-final-R">0</b><small data-testid="qd-final-detail-R">題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-qd="again" data-testid="qd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" id="qd-next-pair" data-dm-act="next-pair" data-testid="qd-next-pair" hidden>${icon('users')}<span>換下一組同級對手</span></button><button type="button" class="btn secondary" data-qd="menu" data-testid="qd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
   const root = app.querySelector<HTMLElement>('#qd-root')!;
+  matcher.bind(root);
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const alive = () => root.isConnected;
   const side = (s: QuadSide) => $(`[data-side="${s}"]`);
@@ -209,6 +229,7 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     window.removeEventListener('pointerup', releaseCross, true);
     window.removeEventListener('pointercancel', releaseCross, true);
     stopTimers();
+    matcher.teardown();
   };
   window.addEventListener('hashchange', teardown);
   document.addEventListener('visibilitychange', recheck);
@@ -545,6 +566,7 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
 
   /* ───────── 一局 ───────── */
   function startRound(newSeed: number) {
+    matcher.markCurrentPlayed();
     stopTimers();
     round++;
     seed = newSeed;
@@ -608,8 +630,11 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     root.dataset.winner = w;
     $('#qd-result').dataset.winner = w;
     const tieBreak = w !== 'tie' && score.L === score.R;
+    const lb = matcher.labels();
+    const winLabel = w === 'tie' ? '' : matcher.hasActivePair() ? lb[w] : CROSS_DUEL_SIDE_LABEL[w];
     $('#qd-result-title').textContent =
-      w === 'tie' ? `平手！${score.L} 比 ${score.R}，★ ${stars.L} 比 ${stars.R}` : `${CROSS_DUEL_SIDE_LABEL[w]}獲勝！${tieBreak ? `題數一樣（${score.L} 題），★ ${Math.max(stars.L, stars.R)} 比 ${Math.min(stars.L, stars.R)}` : `${Math.max(score.L, score.R)} 比 ${Math.min(score.L, score.R)}`}`;
+      w === 'tie' ? `平手！${score.L} 比 ${score.R}，★ ${stars.L} 比 ${stars.R}` : `${winLabel}獲勝！${tieBreak ? `題數一樣（${score.L} 題），★ ${Math.max(stars.L, stars.R)} 比 ${Math.min(stars.L, stars.R)}` : `${Math.max(score.L, score.R)} 比 ${Math.min(score.L, score.R)}`}`;
+    matcher.syncResultActions(root);
     $('#qd-result-kicker').textContent = timer.over(now()) ? '時間到' : '對戰結束';
     for (const s of SIDES) {
       $(`[data-testid="qd-final-${s}"]`).textContent = String(score[s]);

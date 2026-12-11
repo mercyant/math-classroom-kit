@@ -39,6 +39,8 @@ import { DUEL_COUNTDOWN_MS } from '../shared/duel';
 import { CROSS_LEVEL_KIND, CROSS_MARGIN, CROSS_MIN_GAP, CROSS_PVP_LEVEL, CROSS_PVP_NAME, crossBattle, crossCheckOver, crossCsvRows, crossOver, crossExport, crossJoin, crossMine, crossNextThrottle, crossPause, crossPlayOf, crossPrune, crossPvpDue, crossPvpElapsed, crossPvpPlay, crossPvpState, crossReveal, crossView, crossWinner, issueItem, itemView, submitCross, type CrossStore } from './cross';
 export { crossThrottleReset } from './cross';
 import { CROSS_LEVEL_FOCUS, crossFocusLevel, crossNextFocus, isCrossFocus, type CrossFocusId } from '../shared/game-focus';
+import { DUEL_ROSTER, type DuelStudentBase } from '../shared/duel-roster';
+import { DUEL_CLASSES, mergeDuelRoster, normalizeDuelClass, type DuelClass } from '../shared/duel-match';
 import {
   HttpError,
   assert,
@@ -357,19 +359,30 @@ function quizPrev(cl: StoredClass | undefined, run: QuizRun, only?: string) {
   }
   return out;
 }
-/** 同程度配對用的程度（0–1）：這一堂最近一次全班測驗或 PK 的答對率，沒有就看之前的全班測驗，都沒有當 0.5。 */
+/** 同程度配對用的程度（0–1）：結合即時課堂／歷史小考與段考掃描基準分數；沒有紀錄時當 0.5。 */
 function seatLevel(state: State, s: StoredSession, seat: number) {
   const bank = s.lesson.quiz;
   const now = Date.now();
+  let quizRatio: number | null = null;
   for (const run of [...(s.quizRuns || [])].reverse()) {
     if (!bank || run.bank || (run.mode !== 'class' && run.mode !== 'pk')) continue;
     const sheet = s.quizSheets?.[run.id]?.[String(seat)];
     if (!sheet || !sheet.answers.some((x) => x !== null) || (!quizOver(run, now) && sheet.done === undefined)) continue;
     const r = sheetResult(bank, run, sheet, String(seat));
-    return r.total ? r.correct / r.total : 0.5;
+    quizRatio = r.total ? r.correct / r.total : null;
+    break;
   }
-  const last = state.classes[s.session.classId]?.quizHistory?.[String(seat)]?.slice(-1)[0];
-  return last && last.total ? last.correct / last.total : 0.5;
+  const cl = state.classes[s.session.classId];
+  if (quizRatio === null) {
+    const last = cl?.quizHistory?.[String(seat)]?.slice(-1)[0];
+    if (last && last.total) quizRatio = last.correct / last.total;
+  }
+  const clsKey = normalizeDuelClass(cl?.classroom?.name || '');
+  const baseStu = clsKey ? DUEL_ROSTER[clsKey].find((x) => x.seat === seat) : undefined;
+  if (quizRatio !== null && baseStu) return 0.5 * quizRatio + 0.5 * (baseStu.score / 100);
+  if (quizRatio !== null) return quizRatio;
+  if (baseStu) return baseStu.score / 100;
+  return 0.5;
 }
 /** 間隔複習的來源：這個班上一課（最近做過測驗、不是這一課）全班答錯最多的 3 個題型。 */
 function spacedSource(state: State, s: StoredSession) {
@@ -1926,6 +1939,39 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
     if (path === '/api/games' && method === 'GET') {
       requireTeacher(user);
       return json({ raids: listRaidGames(state, user.id) });
+    }
+    // 大屏對戰：結合三班段考＋掃描基準與課堂即時數位測驗紀錄，回傳各班無姓名程度分級名冊
+    if (path === '/api/games/duel-roster' && method === 'GET') {
+      requireTeacher(user);
+      const digitalByClass: Record<DuelClass, Record<number, number[]>> = { '806': {}, '815': {}, '909': {} };
+      const liveSyncedClasses: DuelClass[] = [];
+      for (const cl of Object.values(state.classes)) {
+        if (cl.ownerId !== user.id) continue;
+        const clsKey = normalizeDuelClass(cl.classroom.name);
+        if (!clsKey) continue;
+        let hasLive = false;
+        for (const [sKey, arr] of Object.entries(cl.quizHistory || {})) {
+          const sno = Number(sKey);
+          if (!Number.isInteger(sno) || !Array.isArray(arr)) continue;
+          for (const entry of arr) {
+            if (entry && entry.total > 0) {
+              (digitalByClass[clsKey][sno] ||= []).push((100 * entry.correct) / entry.total);
+              hasLive = true;
+            }
+          }
+        }
+        if (hasLive && !liveSyncedClasses.includes(clsKey)) liveSyncedClasses.push(clsKey);
+      }
+      const roster = Object.fromEntries(
+        DUEL_CLASSES.map((cls) => {
+          const avgMap: Record<number, number> = {};
+          for (const [sno, vals] of Object.entries(digitalByClass[cls])) {
+            if (vals.length) avgMap[Number(sno)] = vals.reduce((a, b) => a + b, 0) / vals.length;
+          }
+          return [cls, mergeDuelRoster(DUEL_ROSTER[cls], avgMap)];
+        }),
+      ) as Record<DuelClass, DuelStudentBase[]>;
+      return json({ roster, liveSyncedClasses }, 200, { 'X-Classroom-Quiet': '1' });
     }
     // 遊戲區開魔王戰（兩步）：
     // 1. dryRun：伺服器算出計畫（直接進入正在打的那一場／開新課／取代別的課／在這一堂開戰），列出會被收起的活動，附上一個 token（課堂＋活動狀態的指紋）。
