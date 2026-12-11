@@ -2,6 +2,7 @@ import type { RaidConfig, RaidDifficulty, RaidKind, RaidRole, RaidSeatStats, Rai
 import type { DuelSeatStats, DuelState, DuelTeam, DuelTok } from './duel';
 import type { CrossCard, CrossJudge, CrossLevel, Trinomial } from './cross';
 import type { CrossFocusId } from './game-focus';
+import type { PvpConfig, PvpKind, PvpRankRow, PvpRole, PvpState, PvpTeam, PvpBoard, PvpSeatStats } from './raid-pvp';
 export type Role = 'teacher' | 'student';
 export interface User {
   id: string;
@@ -375,6 +376,64 @@ export interface RaidView {
   /** 結束後：老師拿到全班，學生只拿到自己的。 */
   results?: RaidResult[];
 }
+/**
+ * 紅藍魔王對決（2026-12-11）：全班分兩隊互打城堡，題目用這一課的魔王戰題庫（記憶＝普攻、理解＝護盾、應用＝大招）。
+ * 和合作魔王戰分開存（Session.pvp），原本的魔王戰不受影響。
+ */
+export interface PvpRun {
+  id: string;
+  /** 開戰時間（建立後 3 秒倒數）。 */
+  startedAt: number;
+  seconds: number;
+  endedAt?: number;
+  config: PvpConfig;
+  /** 座號 → 隊伍（依學習紀錄答對率蛇形分隊，老師可以手動調）。 */
+  teams: Record<string, PvpTeam>;
+  /** 隊長輪替的名單順序（分隊時的順序，之後加入的排在後面）與老師按「換下一位隊長」的次數。 */
+  roster: Record<PvpTeam, number[]>;
+  shift: Record<PvpTeam, number>;
+  /** 隊長署名（最多 8 個字；顯示在大螢幕隊名下方）。 */
+  sign: Partial<Record<PvpTeam, string>>;
+}
+export interface PvpSeat {
+  role?: PvpRole;
+  /** 開戰後最後一次換角色的時間（20 秒冷卻）。 */
+  roleAt?: number;
+  cur?: { kind: PvpKind; id: string; order: number[]; at: number };
+  lockUntil?: number;
+  used: Partial<Record<PvpKind, string[]>>;
+}
+export interface PvpResult {
+  seat: number;
+  team: PvpTeam;
+  score: number;
+  stats: PvpSeatStats;
+  correct: number;
+}
+export interface PvpView {
+  run: PvpRun;
+  title: string;
+  /** 伺服器時間的戰況；學生端的 stats 只有自己的。 */
+  state: PvpState;
+  /** 每個座號的角色（大螢幕城堡上的角色、排行榜的圖示）。 */
+  roles: Record<string, PvpRole>;
+  /** 各隊人數、現任隊長與下一次輪替時間。 */
+  size: Record<PvpTeam, number>;
+  captain: Record<PvpTeam, number | null>;
+  captainNext: number;
+  /** 三種角色的排行榜（兩隊合排，每榜前 5）。 */
+  ranks: Record<PvpBoard, PvpRankRow[]>;
+  mine?: {
+    team: PvpTeam;
+    role?: PvpRole;
+    roleAt?: number;
+    captain: boolean;
+    question?: { kind: PvpKind; id: string; topic: string; stem: string; figure?: string; options: string[] };
+    lockUntil?: number;
+  };
+  /** 結束後：老師拿到全班，學生只拿到自己的。 */
+  results?: PvpResult[];
+}
 /** 抽好的一份卷子：每個題位抽到第幾題，以及選項的顯示順序（order[顯示位置]＝原始選項）。 */
 export interface QuizPaper {
   picks: { variant: number; order: number[] }[];
@@ -599,6 +658,8 @@ export interface Session {
   raid?: RaidRun | null;
   /** 目前（或剛結束）的步驟格鬥。 */
   duel?: DuelRun | null;
+  /** 目前（或剛結束）的紅藍魔王對決。 */
+  pvp?: PvpRun | null;
   /** 目前（或剛結束）的十字交乘對戰（只有設定與分隊，題目與答案只在伺服器）。 */
   cross?: CrossRun | null;
   id: string;
@@ -718,6 +779,8 @@ export interface SessionView {
   raidMap?: { title: string; section?: string; wins: Partial<Record<RaidDifficulty, { at: number; ms: number }>> };
   /** 步驟格鬥（進行中或剛結束）。 */
   duel?: DuelView;
+  /** 紅藍魔王對決（進行中或剛結束）。 */
+  pvp?: PvpView;
   /** 十字交乘對戰（進行中或剛結束）。 */
   cross?: CrossLiveView;
   /**

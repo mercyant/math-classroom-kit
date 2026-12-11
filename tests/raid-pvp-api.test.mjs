@@ -1,0 +1,215 @@
+// 紅藍魔王對決（伺服器）：分隊、角色冷卻、抽題與作答、答案保密、隊長號令與署名（過濾、只有隊長、老師清除）、
+// 老師換隊／換隊長、遊戲區開戰、收起其他活動、CSV／備份、合作魔王戰不受影響。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const dir = await mkdtemp(join(tmpdir(), 'raid-pvp-api-'));
+const homeworkFixture = { name: 'homework-fixture', setup(b) { b.onResolve({ filter: /homework\.generated\.json$/ }, () => ({ path: resolve('tests/fixtures/homework.json') })); } };
+await build({ entryPoints: [resolve('worker/app.ts'), resolve('worker/raid-pvp.ts')], outdir: dir, bundle: true, platform: 'node', format: 'esm', outExtension: { '.js': '.mjs' }, logLevel: 'silent', plugins: [homeworkFixture] });
+const { handleApi } = await import(pathToFileURL(join(dir, 'app.mjs')).href);
+const lib = await import(pathToFileURL(join(dir, 'raid-pvp.mjs')).href);
+test.after(() => rm(dir, { recursive: true, force: true }));
+const TEACHER = { role: 'teacher', account: 'teacher', password: '11235813' };
+
+function fixture() {
+  let data;
+  const vaultMap = new Map();
+  const vault = { async get(k) { return structuredClone(vaultMap.get(k)); }, async put(k, v) { vaultMap.set(k, structuredClone(v)); }, async delete(k) { return vaultMap.delete(k); }, async list(prefix) { return [...vaultMap.keys()].filter((k) => k.startsWith(prefix)); } };
+  const store = { async read() { return data && structuredClone(data); }, async write(next) { data = structuredClone(next); } };
+  const cookies = new Map();
+  return {
+    get data() { return data; },
+    async call(path, method = 'GET', body, user = 'teacher') {
+      const headers = { Origin: 'http://localhost' };
+      if (cookies.has(user)) headers.Cookie = cookies.get(user);
+      if (method !== 'GET') headers['Content-Type'] = 'application/json';
+      const response = await handleApi(new Request(`http://localhost${path}`, { method, headers, body: method !== 'GET' ? JSON.stringify(body ?? {}) : undefined }), { store, env: { APP_MODE: 'demo' }, vault });
+      if (response.headers.has('Set-Cookie')) cookies.set(user, response.headers.get('Set-Cookie').split(';')[0]);
+      const type = response.headers.get('Content-Type') || '';
+      return { status: response.status, body: type.includes('json') ? await response.json() : await response.text() };
+    },
+  };
+}
+async function setup(seats = [1, 2, 3, 4, 5, 6]) {
+  const f = fixture();
+  assert.equal((await f.call('/api/login', 'POST', TEACHER)).status, 200);
+  const s = (await f.call('/api/sessions', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class' })).body.session;
+  for (const seat of seats) {
+    await f.call('/api/login', 'POST', { role: 'student', classCode: 'DEMO801', seat }, `seat${seat}`);
+    await f.call('/api/student/session', 'GET', null, `seat${seat}`);
+  }
+  const ctl = (body) => f.call(`/api/sessions/${s.id}/control`, 'POST', body);
+  const bank = JSON.parse(await readFile('content/raids/g8-2-2d.json', 'utf8'));
+  const right = (q) => {
+    const it = bank.pools[q.kind].find((x) => x.id === q.id);
+    return q.options.indexOf(it.options[it.answer]);
+  };
+  return { f, s, ctl, right };
+}
+const go = (f, s) => (f.data.sessions[s.id].session.pvp.startedAt -= 4000);
+
+test('分隊：上線的同學蛇形分兩隊；開戰前可以選角色，開戰後換角色要等 20 秒', async () => {
+  const { f, s, ctl } = await setup();
+  assert.equal((await ctl({ action: 'pvp-start', seconds: 200 })).status, 400, 'only 5/8/10 minutes');
+  assert.equal((await ctl({ action: 'pvp-start', seconds: 300 })).status, 200);
+  const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.deepEqual(tv.size, { red: 3, blue: 3 });
+  assert.equal(tv.run.roster.red.length + tv.run.roster.blue.length, 6);
+  assert.equal(tv.run.config.lenK, 1.6);
+  const run = tv.run;
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  assert.equal((await pvp('seat1', { op: 'role', role: 'guard' })).status, 200);
+  assert.equal((await pvp('seat1', { op: 'role', role: 'caster' })).status, 200, 'free before the battle');
+  assert.equal((await pvp('seat1', { op: 'role', role: 'king' })).status, 400);
+  go(f, s);
+  assert.equal((await pvp('seat1', { op: 'role', role: 'archer' })).status, 200);
+  assert.equal((await pvp('seat1', { op: 'role', role: 'guard' })).status, 429, '20-second cooldown');
+  f.data.sessions[s.id].pvpPlay[run.id].seats['1'].roleAt -= 21_000;
+  assert.equal((await pvp('seat1', { op: 'role', role: 'guard' })).status, 200);
+  const sv = (await f.call(`/api/sessions/${s.id}`, 'GET', null, 'seat1')).body.pvp;
+  assert.equal(sv.mine.role, 'guard');
+  assert.equal(sv.mine.team, run.teams['1']);
+});
+
+test('抽題與作答：選招抽題、答對出招、答錯鎖 5 秒、學生看不到答案與別人的成績；中途加入分到人少的一隊', async () => {
+  const { f, s, ctl, right } = await setup([1, 2, 3, 4, 5]);
+  await ctl({ action: 'pvp-start', seconds: 480 });
+  const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  await pvp('seat1', { op: 'role', role: 'archer' });
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).status, 409, 'countdown');
+  go(f, s);
+  assert.equal((await pvp('seat2', { op: 'draw', kind: 'attack' })).status, 409, 'pick a role first');
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'analysis' })).status, 400, 'no analysis questions in pvp');
+  const q = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
+  assert.equal(q.kind, 'attack');
+  assert.equal(q.answer, undefined);
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question.id, q.id, 'same kind again keeps the question');
+  const ok = (await pvp('seat1', { op: 'answer', choice: right(q) })).body;
+  assert.equal(ok.correct, true);
+  const team = run.teams['1'];
+  const foe = team === 'red' ? 'blue' : 'red';
+  const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert(tv.state.side[foe].hp < 1000);
+  assert.equal(tv.ranks.archer[0].seat, 1);
+  await pvp('seat2', { op: 'role', role: 'guard' });
+  const q2 = (await pvp('seat2', { op: 'draw', kind: 'shield' })).body.question;
+  const bad = (await pvp('seat2', { op: 'answer', choice: (right(q2) + 1) % 4 })).body;
+  assert.equal(bad.correct, false);
+  assert(bad.lockUntil > Date.now() + 4000);
+  assert.equal((await pvp('seat2', { op: 'draw', kind: 'shield' })).status, 409, 'locked');
+  const sv = (await f.call(`/api/sessions/${s.id}`, 'GET', null, 'seat1')).body.pvp;
+  assert.deepEqual(Object.keys(sv.state.stats), ['1']);
+  assert.equal(JSON.stringify(sv).includes('"answer"'), false);
+  assert(sv.ranks.archer.length >= 1, 'leaderboards are public');
+  // 第 6 位才登入：分到人少的一隊
+  await f.call('/api/login', 'POST', { role: 'student', classCode: 'DEMO801', seat: 6 }, 'seat6');
+  const before = (await f.call(`/api/sessions/${s.id}`)).body.pvp.size;
+  await pvp('seat6', { op: 'role', role: 'caster' });
+  const after = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.deepEqual(after.size, { red: 3, blue: 3 });
+  assert.equal(after.run.teams['6'], before.red < before.blue ? 'red' : 'blue');
+  assert(after.run.roster[after.run.teams['6']].includes(6), 'joins the captain rotation');
+});
+
+test('隊長號令與署名：只有隊長能下令（冷卻 40 秒）、署名過濾後最多 8 個字，老師可以清除署名、換隊長、換隊', async () => {
+  const { f, s, ctl } = await setup();
+  await ctl({ action: 'pvp-start', seconds: 600 });
+  const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  go(f, s);
+  const cap = run.roster.red[0];
+  const mate = run.roster.red[1];
+  const sv = (await f.call(`/api/sessions/${s.id}`, 'GET', null, `seat${cap}`)).body.pvp;
+  assert.equal(sv.mine.captain, true);
+  assert.equal(sv.captain.red, cap);
+  assert.equal((await pvp(`seat${mate}`, { op: 'order', kind: 'attack' })).status, 403, 'only the captain');
+  assert.equal((await pvp(`seat${cap}`, { op: 'order', kind: 'wave' })).status, 400);
+  assert.equal((await pvp(`seat${cap}`, { op: 'order', kind: 'shield' })).status, 200);
+  assert.equal((await pvp(`seat${cap}`, { op: 'order', kind: 'attack' })).status, 429, 'cooldown');
+  const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.equal(tv.state.side.red.order, 'shield');
+  // 署名
+  assert.equal((await pvp(`seat${mate}`, { op: 'sign', sign: '隊員' })).status, 403);
+  const signed = (await pvp(`seat${cap}`, { op: 'sign', sign: '<img src=x onerror=alert(1)>小火龍隊長大大' })).body;
+  assert.equal(signed.sign, 'img srcx', 'HTML symbols removed, trimmed to 8 characters');
+  assert.equal((await pvp(`seat${cap}`, { op: 'sign', sign: '  小火龍隊長大人萬歲 ' })).body.sign, '小火龍隊長大人萬');
+  assert.equal((await f.call(`/api/sessions/${s.id}`, 'GET', null, `seat${mate}`)).body.pvp.run.sign.red, '小火龍隊長大人萬', 'everyone sees the signature');
+  assert.equal((await pvp(`seat${cap}`, { op: 'sign', sign: 'x'.repeat(300) })).status, 400);
+  await ctl({ action: 'pvp-sign-clear', team: 'red' });
+  assert.equal((await f.call(`/api/sessions/${s.id}`)).body.pvp.run.sign.red, undefined);
+  // 老師換下一位隊長
+  await ctl({ action: 'pvp-captain-next', team: 'red' });
+  assert.equal((await f.call(`/api/sessions/${s.id}`)).body.pvp.captain.red, mate);
+  // 老師換隊：排到新隊伍名單最後
+  assert.equal((await ctl({ action: 'pvp-team', seat: mate, team: 'blue' })).status, 200);
+  const moved = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.equal(moved.run.teams[String(mate)], 'blue');
+  assert.deepEqual(moved.size, { red: 2, blue: 4 });
+  assert.equal(moved.run.roster.blue.at(-1), mate);
+  assert.equal((await ctl({ action: 'pvp-team', seat: mate, team: 'green' })).status, 400);
+});
+
+test('結束與紀錄：結算有排行榜；CSV、備份還原保留對決；開別的活動會收起對決；合作魔王戰照舊', async () => {
+  const { f, s, ctl, right } = await setup([1, 2]);
+  await ctl({ action: 'pvp-start', seconds: 300 });
+  const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  go(f, s);
+  await pvp('seat1', { op: 'role', role: 'caster' });
+  const q = (await pvp('seat1', { op: 'draw', kind: 'ultimate' })).body.question;
+  await pvp('seat1', { op: 'answer', choice: right(q) });
+  await ctl({ action: 'pvp-end' });
+  const done = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert(done.run.endedAt);
+  assert.deepEqual(done.results.map((r) => r.seat), [1]);
+  assert.equal(done.ranks.caster[0].seat, 1);
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).status, 409, 'over');
+  const csv = (await f.call(`/api/sessions/${s.id}/export?format=csv`)).body;
+  assert.match(String(csv), /紅藍魔王對決/);
+  const json = (await f.call(`/api/sessions/${s.id}/export`)).body;
+  assert.equal(json.pvpRuns.length, 1);
+  assert.equal(json.pvpPlay[run.id].actions.length, 1);
+  // 還原：備份裡的對決紀錄驗證後保留
+  const restored = lib.restorePvp(json.pvpRuns, json.pvpPlay, 30);
+  assert.equal(restored.pvpRuns[0].config.atk, run.config.atk);
+  assert.throws(() => lib.restorePvp([{ ...json.pvpRuns[0], config: { ...json.pvpRuns[0].config, v: 2 } }], {}, 30));
+  assert.throws(() => lib.restorePvp(json.pvpRuns, { [run.id]: { actions: [{ t: 1, seat: 1, team: 'green', kind: 'attack', w: 1 }] } }, 30));
+  // 開合作魔王戰：對決收起；合作魔王戰的畫面照舊
+  await ctl({ action: 'pvp-start', seconds: 300 });
+  assert.equal((await ctl({ action: 'raid-start', difficulty: 'easy', seconds: 300 })).status, 200);
+  const after = (await f.call(`/api/sessions/${s.id}`)).body;
+  assert.equal(after.pvp, undefined);
+  assert.equal(after.raid.run.difficulty, 'easy');
+  assert.equal(after.session.pvp, null);
+  // 反過來：開對決收起合作魔王戰
+  await ctl({ action: 'pvp-start', seconds: 480 });
+  const back = (await f.call(`/api/sessions/${s.id}`)).body;
+  assert.equal(back.raid, undefined);
+  assert(back.pvp.run.id);
+  assert.equal(f.data.sessions[s.id].pvpRuns.length, 3);
+});
+
+test('遊戲區：魔王戰卡選「紅藍對決」開戰；同一場還在打就直接進去', async () => {
+  const f = fixture();
+  await f.call('/api/login', 'POST', TEACHER);
+  const plan = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, dryRun: true })).body.plan;
+  assert.equal(plan.mode, 'new');
+  assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 420, token: plan.token })).status, 400, '5/8/10 minutes only');
+  const r = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: plan.token })).body;
+  assert(r.pvpId);
+  const again = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, dryRun: true })).body.plan;
+  assert.equal(again.mode, 'enter');
+  const enter = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: again.token })).body;
+  assert.equal(enter.pvpId, r.pvpId);
+  // 合作模式的計畫：對決進行中會被列為要收起的活動
+  const coop = (await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', dryRun: true })).body.plan;
+  assert.equal(coop.mode, 'start');
+  assert(coop.busy.includes('紅藍魔王對決'));
+  assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'duel', dryRun: true })).status, 400);
+});

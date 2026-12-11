@@ -175,6 +175,18 @@ export function sessionRecords(s: StoredSession): LearningRecord[] {
       push({ at: run.startedAt + a.t, seat: a.seat, source: 'raid', item: a.q || a.kind, ...(slot ? { slot } : {}), correct: a.ok });
     }
   }
+  // 紅藍魔王對決：同一份魔王戰題庫，題型對照和魔王戰一樣（隊長號令不是作答，不算）
+  for (const run of s.pvpRuns || []) {
+    for (const a of s.pvpPlay?.[run.id]?.actions || []) {
+      if (a.op || !a.q) continue;
+      let slot: string | undefined;
+      const m = a.q.match(/^(g[\w-]+?)-(q\d+)-\d+$/);
+      if (m && BANKS[m[1]]?.slots.some((x) => x.id === m[2])) slot = slotKey(m[1], m[2]);
+      const item = rb && Object.values(rb.pools).flat().find((x) => x.id === a.q);
+      if (!slot && item && !BANKS[lessonId]?.links?.raidSkip?.includes(item.topic)) slot = BANKS[lessonId]?.links?.raidTopics?.[item.topic] ?? slotByTopic(section, item.topic);
+      push({ at: run.startedAt + a.t, seat: a.seat, source: 'raid', item: a.q, ...(slot ? { slot } : {}), correct: a.ok === true });
+    }
+  }
   // 步驟格鬥：每一小步
   const db = duelBank(lessonId);
   for (const run of s.duelRuns || []) {
