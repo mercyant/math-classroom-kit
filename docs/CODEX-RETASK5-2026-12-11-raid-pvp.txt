@@ -1,0 +1,5 @@
+你是資深程式審核者。請用繁體中文做第 6 輪複審：第 5 輪結果在 docs/CODEX-REREVIEW4-2026-12-11-raid-pvp.md。
+修正在 commit e14fb07（git show e14fb07）。唯讀審核：不要修改檔案、不要執行會寫入的指令、不要裝套件、不要啟動伺服器。功能從未部署。
+請判斷第 5 輪的阻擋與部分項目是否已修（附檔案:行號），並檢查修正本身（pvpRosterAction 0 號 team 動作與 restorePvp、開戰前加入也記 team 動作、
+src/raid-pvp-act.ts 作答回饋 newer 判斷、src/cross-live.ts mergeCrossPush）有沒有新問題。已列已知限制的不必重提。
+輸出格式：## 第 5 輪問題逐條複核 / ## 新發現的阻擋 / ## 可記為已知限制。沒有阻擋就明寫「無阻擋項目」。
