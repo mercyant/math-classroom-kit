@@ -1,0 +1,3 @@
+你是資深程式審核者。請用繁體中文快速複核 commit 5bd32fd（git show 5bd32fd）：第 10 輪（docs/CODEX-REVIEW10-2026-12-11-raid-pvp.md）的阻擋「大螢幕可擋大招 % 用碎盾前護盾算」是否已修（pvpShatterMs／pvpUltBlockNow 與 landUlt 一致、用該場 config），以及這次修改有沒有新問題。
+唯讀：不要修改檔案、不要執行會寫入的指令、不要啟動伺服器。即將上線。
+輸出格式：## 複核 / ## 阻擋 / ## 建議。沒有阻擋就明寫「無阻擋項目」。

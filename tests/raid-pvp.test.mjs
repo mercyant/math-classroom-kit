@@ -57,7 +57,7 @@ test('護盾：每題存 2 秒、上限 30 秒、每 10 秒流失 1 秒；角色
   assert.equal(s.side.blue.shield, c.shieldMs + c.passive.shield);
 });
 
-test('大招：計量滿 100 預告 10 秒再落下；落下時先打碎一半護盾，剩下的每 3 秒擋一成', () => {
+test('大招：計量滿 100 預告 10 秒再落下；落下時先打碎 40% 護盾，剩下的每 3 秒擋一成', () => {
   const c = C({ gauge: 50 });
   // 藍隊存 12 秒護盾
   const shields = Array.from({ length: 6 }, (_, i) => ans(100 + i, 9, 'blue', 'shield'));
@@ -67,12 +67,12 @@ test('大招：計量滿 100 預告 10 秒再落下；落下時先打碎一半�
   assert.equal(s.log.at(-1).k, 'warn');
   s = P.pvpReplay(c, [...shields, ...ults], 11_100);
   const e = s.log.find((x) => x.k === 'ult');
-  // 12 秒護盾 −（10 秒時流失 1 秒）＝ 11 秒；打碎一半（5.5 秒），剩 5.5 秒擋 10%
-  assert.equal(e.broke, 5500);
-  assert.equal(e.blockPct, 10);
+  // 12 秒護盾 −（10 秒時流失 1 秒）＝ 11 秒；打碎 40%（4.4 秒），剩 6.6 秒擋 20%
+  assert.equal(e.broke, 4400);
+  assert.equal(e.blockPct, 20);
   // 2 人合擊 1.1 倍
   assert.equal(e.x, 1.1);
-  assert.equal(e.n, Math.round(c.ult * 1.1 * 0.9));
+  assert.equal(e.n, Math.round(c.ult * 1.1 * 0.8));
   assert.equal(s.side.blue.hp, 1000 - e.n);
 });
 
@@ -576,4 +576,14 @@ test('突發事件（Codex 第 5 輪）：開場人數（0 號 team 動作）讓
   const s = P.pvpReplay(c, acts, at + 1);
   assert.deepEqual(s.surge.cur.w, { red: 5, blue: 5 });
   assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).need, { red: 4, blue: 4 });
+});
+
+test('大螢幕「大招打來可擋」先扣碎盾再算，和結算一致（Codex 第 10 輪）', () => {
+  const c = C({});
+  assert.equal(c.shatter, 40);
+  // 11 秒護盾：碎 4.4 秒、剩 6.6 秒 → 擋 20%（不是用 11 秒算的 30%）
+  assert.equal(P.pvpUltBlockNow(c, 11_000), 20);
+  assert.equal(P.pvpUltBlock(c, 11_000 - P.pvpShatterMs(c, 11_000)), 20);
+  const old = C({ shatter: 50 });
+  assert.equal(P.pvpUltBlockNow(old, 11_000), 10);
 });

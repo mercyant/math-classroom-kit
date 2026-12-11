@@ -28,7 +28,7 @@ export const PVP_ROLE_KIND: Record<PvpRole, PvpKind> = { guard: 'shield', archer
 export const PVP_ROLE_TIP: Record<PvpRole, string> = {
   guard: '理解題答對，護盾多存 0.5 秒',
   archer: '記憶題答對，普攻威力 +30%',
-  caster: '應用題答對，大招計量多 2%',
+  caster: '應用題答對，大招能量多 2%',
 };
 export const PVP_KIND_NAME: Record<PvpKind, string> = { attack: '普攻', shield: '護盾', ultimate: '大招' };
 export const PVP_KIND_LEVEL: Record<PvpKind, string> = { attack: '記憶', shield: '理解', ultimate: '應用' };
@@ -132,7 +132,7 @@ export interface PvpSurgeConfig {
 /** 突發事件的題型順序（由易到難）。 */
 export const PVP_SURGE_KINDS: PvpKind[] = ['attack', 'shield', 'ultimate'];
 export const PVP_SURGE_NAME: Record<PvpKind, string> = { attack: '記憶大考驗', shield: '理解大考驗', ultimate: '應用大考驗' };
-export const PVP_SURGE_BONUS: Record<PvpKind, string> = { attack: '立刻轟擊對方城堡', shield: '獲得 15 秒護盾', ultimate: '大招計量 +50%' };
+export const PVP_SURGE_BONUS: Record<PvpKind, string> = { attack: '立刻轟擊對方城堡', shield: '獲得 15 秒護盾', ultimate: '大招能量 +50%' };
 
 /** 平衡數值（scripts/raid-pvp-sim.ts 校準，結果寫在 docs/RAID-PVP.md）。 */
 export const PVP_TUNE = {
@@ -152,7 +152,8 @@ export const PVP_TUNE = {
   warnMs: 10_000,
   cutPer: 3,
   cutMax: 50,
-  shatter: 50,
+  // 2026-12-11 試玩後（老師「照你的建議」）：大招流總勝率 71%→66–69%，其他平衡目標不變（docs/PLAYTEST 第 9 節）
+  shatter: 40,
   blockStep: 3000,
   blockPer: 10,
   comboMs: 45_000,
@@ -599,6 +600,14 @@ export function pvpOrderReady(c: PvpConfig, side: Pick<PvpSide, 'orderAt'>): num
 export function pvpUltBlock(c: PvpConfig, shieldMs: number) {
   return Math.min(100, Math.floor(shieldMs / c.blockStep) * c.blockPer);
 }
+/** 大招落下時先打碎多少護盾（和 landUlt 同一個取整）。 */
+export function pvpShatterMs(c: PvpConfig, shieldMs: number) {
+  return Math.round((shieldMs * c.shatter) / 100 / 100) * 100;
+}
+/** 現在的護盾遇到大招能擋幾 %（先碎盾再算；大螢幕顯示用，和結算一致）。 */
+export function pvpUltBlockNow(c: PvpConfig, shieldMs: number) {
+  return pvpUltBlock(c, Math.max(0, shieldMs - pvpShatterMs(c, shieldMs)));
+}
 /** 從最早存的開始扣護盾，回傳用到誰的（守護榜記擋下次數）。 */
 function takeShield(side: PvpSide, ms: number): number[] {
   const seats: number[] = [];
@@ -661,11 +670,11 @@ function nextTime(c: PvpConfig, s: PvpState) {
   if (g?.cur) return g.cur.end;
   return Math.min(s.nextDecay, s.side.red.ultAt ?? Infinity, s.side.blue.ultAt ?? Infinity, s.final ? Infinity : pvpLimit(c, s) - c.finalMs, g?.next ?? Infinity);
 }
-/** 大招落下：先打碎對方一半護盾，剩下的每 3 秒擋一成。 */
+/** 大招落下：先打碎對方 shatter%（40%）護盾，剩下的每 3 秒擋一成。 */
 function landUlt(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
   const me = s.side[team],
     foe = s.side[other(team)];
-  const broke = Math.round((foe.shield * c.shatter) / 100 / 100) * 100;
+  const broke = pvpShatterMs(c, foe.shield);
   breakShield(foe, broke);
   const blockPct = pvpUltBlock(c, foe.shield);
   const fin = pvpFinal(c, s, at) ? c.finalX / 100 : 1;
@@ -924,7 +933,7 @@ export function pvpAlerts(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): 
   if (foe.shield >= 8000) out.push({ text: `敵方護盾還有 ${sec(foe.shield)} 秒，普攻打不進去，改蓄大招`, flash: ['ultimate'], level: 'warn' });
   else if (foe.shield === 0 && foe.ultAt === null && me.ultAt === null && out.length === 0) out.push({ text: '敵方沒有護盾，普攻直接打到城堡！', flash: ['attack'], level: 'info' });
   if (pvpFinal(c, s, t) && !s.result) out.unshift({ text: '決戰時刻！最後 60 秒傷害 ×1.5', flash: [], level: 'danger' });
-  if (me.low && !s.result) out.push({ text: `背水一戰：大招計量 ×${1 + c.lowGauge / 100}`, flash: ['ultimate'], level: 'warn' });
+  if (me.low && !s.result) out.push({ text: `背水一戰：大招能量 ×${1 + c.lowGauge / 100}`, flash: ['ultimate'], level: 'warn' });
   return out;
 }
 
