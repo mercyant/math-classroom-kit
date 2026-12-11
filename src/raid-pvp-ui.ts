@@ -454,7 +454,7 @@ export function pvpCardKey(v: PvpView, seat: number, now: number) {
   // 做完 2 題（加分題畫面）：兩隊的完成人數與答對率一變就重畫
   const prog = cur && !m?.question && myLeft(v, s, seat) === 0 ? JSON.stringify([pvpSurgeProgress(v.run.config, cur), cur.by[String(seat)]?.bonus || 0]) : '';
   const surge = cur ? `${cur.i}:${myLeft(v, s, seat)}${prog}` : '';
-  return [v.run.id, phase, team || '', m?.role || '', m?.question?.id || '', lock, flashOf(v), v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
+  return [v.run.id, phase, team || '', m?.role || '', m?.question ? `${m.question.id}#${m.question.tok ?? ''}` : '', lock, flashOf(v), v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
 }
 export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   const l = pvpLiveOf(v);
@@ -482,7 +482,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
     body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? `<span class="pvp-surge-tag">${myLeft(v, s, seat) ? `突發事件・還有 ${myLeft(v, s, seat)} 題` : '加分題・答對只加你的星星 ✨'}</span>` : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
       .map((o, i) => {
         const on = pvpLocal.sending?.q === q.id && pvpLocal.sending.choice === i;
-        return `<button type="button" class="answer-option ${on ? 'selected' : ''}" data-action="pvp-answer" data-choice="${i}" data-testid="pvp-option-${i}" aria-pressed="${on}" ${pvpBusy(v) ? 'disabled' : ''}><span class="option-letter">${String.fromCharCode(65 + i)}</span><span>${H.md(o)}</span></button>`;
+        return `<button type="button" class="answer-option ${on ? 'selected' : ''}" data-action="pvp-answer" data-choice="${i}" data-tok="${q.tok ?? ''}" data-testid="pvp-option-${i}" aria-pressed="${on}" ${pvpBusy(v) ? 'disabled' : ''}><span class="option-letter">${String.fromCharCode(65 + i)}</span><span>${H.md(o)}</span></button>`;
       })
       .join('')}</div>`;
   } else if (cur && myLeft(v, s, seat) === 0) {

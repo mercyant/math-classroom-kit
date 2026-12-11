@@ -87,6 +87,8 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       const q = v.mine?.question;
       if (!q) return;
       const choice = Number(el.dataset.choice);
+      // 按的是畫面上那一次出的題嗎（另一個分頁重抽了同一題、畫面還沒重畫）：不送，先重畫成新的選項
+      if (el.dataset.tok !== undefined && el.dataset.tok !== String(q.tok ?? '')) return;
       // 先顯示再同步：送出前就把選的標成已選、整排鎖住
       Object.assign(req, { q: q.id, tok: q.tok, choice });
       D.refresh();

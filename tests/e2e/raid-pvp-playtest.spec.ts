@@ -217,13 +217,13 @@ for (const g of (process.env.PVP_GAMES || '1,2').split(',')) {
           await sleep(1000);
           continue;
         }
-        const q = d.body.question as { id: string; options: string[] };
+        const q = d.body.question as { id: string; options: string[]; tok?: number };
         const [x, y] = TIME[kind];
         await sleep((x + Math.random() * (y - x)) * 1000 * SCALE * (level === 'weak' ? 1.25 : 1));
         if (over) break;
         const right = Math.random() < ACC[level][kind];
         const k = q.options.indexOf(answers.get(q.id)!);
-        const a = await post(b.api, { op: 'answer', choice: right ? k : (k + 1) % q.options.length });
+        const a = await post(b.api, { op: 'answer', choice: right ? k : (k + 1) % q.options.length, q: q.id, tok: q.tok });
         if (a.ok && !sg) log.picks[team][kind]++;
         await sleep(right ? 1500 : 500);
       }

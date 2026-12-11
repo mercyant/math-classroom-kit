@@ -106,9 +106,9 @@ export interface PvpConfig {
  * 時間點在「決戰時刻之前」那一段的 pct% 處，依種子 ±jitter 毫秒；開始前大螢幕預告 warn 毫秒。
  * 事件中一般戰鬥暫停（不能出招、護盾不流失、預告中的大招延後），兩隊全員只做這一類，每人只算前 per 題，
  * 兩隊做完 per 題的人數都達到隊伍人數的 quorum%（無條件進位；沒有 quorum 的舊場次＝全員）就立刻結算，
- * 最長 max 毫秒（沒做完的算錯）；答錯只鎖 lock 毫秒（伺服器）。
+ * 最長 max 毫秒（maxBy 有寫的依題型：記憶 40 秒、理解 60 秒、應用 90 秒；沒做完的算錯）；答錯只鎖 lock 毫秒（伺服器）。
  * 做完 per 題的人可以繼續做同一類的「加分題」：答對只加個人星星（bonus），不影響隊伍答對率、補血與加碼。
- * （老師 2026-12-11：先做完的人不要乾等，80% 或 40 秒就結算。）
+ * （老師 2026-12-11：先做完的人不要乾等，80% 做完就結算；上限依題型 40／60／90 秒。）
  * 結算：兩隊各補 heal% × 答對率的最大血量；答對率高出 tie 個百分點以上的一隊再拿加碼
  * （普攻＝打對方 atk% 最大血量、不被護盾擋；護盾＝送 shield 毫秒護盾；大招＝大招計量 +gauge%）。
  */
@@ -117,6 +117,8 @@ export interface PvpSurgeConfig {
   jitter: number;
   warn: number;
   max: number;
+  /** 依題型的最長時間（2026-12-11 老師決定；沒有＝都用 max）。 */
+  maxBy?: Record<PvpKind, number>;
   per: number;
   /** 每隊做完的人數達到隊伍人數的幾 %（無條件進位）就結算；沒有＝全員（2026-12-11 以前的場次）。 */
   quorum?: number;
@@ -163,7 +165,7 @@ export const PVP_TUNE = {
   lowGauge: 300,
   finalMs: 60_000,
   finalX: 150,
-  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 40_000, per: 2, quorum: 80, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50 } as PvpSurgeConfig | null,
+  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 40_000, maxBy: { attack: 40_000, shield: 60_000, ultimate: 90_000 }, per: 2, quorum: 80, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50 } as PvpSurgeConfig | null,
 };
 
 /** 開戰的設定（存在這一場的紀錄裡，之後改數值不影響已經開打的場次）。tune：平衡模擬換數值用。 */
@@ -224,6 +226,8 @@ export interface PvpAction {
 }
 /** 血量固定精度（避免浮點殘值：應歸零時剩 1e-12 不判勝）。大招計量不取整（逐筆取整會停在 99.998% 發不出大招）。 */
 const fix = (x: number) => Math.round(x * 1000) / 1000;
+/** 大招滿格的門檻（浮點：75 次 ×3%×12/27 數學上恰好 100，實際 99.99999999999991，也要算滿）。 */
+const ULT_FULL = 100 - 1e-6;
 export type PvpEventKind =
   | 'atk' // 普攻打到血（n＝傷害；cut＝削掉對方大招幾 %）
   | 'block' // 普攻被護盾擋下（n＝扣掉的護盾毫秒）
@@ -417,7 +421,7 @@ function startSurge(c: PvpConfig, s: PvpState, at: number) {
   const kind = PVP_SURGE_KINDS[g.count % PVP_SURGE_KINDS.length];
   g.count++;
   g.next = null;
-  g.cur = { i: g.count, kind, at, end: at + c.surge!.max, by: {}, w: { red: s.side.red.acted ? s.side.red.w : 0, blue: s.side.blue.acted ? s.side.blue.w : 0 } };
+  g.cur = { i: g.count, kind, at, end: at + pvpSurgeMax(c, kind), by: {}, w: { red: s.side.red.acted ? s.side.red.w : 0, blue: s.side.blue.acted ? s.side.blue.w : 0 } };
   push(s, { t: at, k: 'surge', kind, n: g.count });
 }
 /** 每隊做完 per 題的人數、要幾個人做完才結算（隊伍人數 × quorum%，無條件進位；至少 1 人）。 */
@@ -488,7 +492,7 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
       me.bank.push({ seat: 0, ms: bonus });
     } else {
       me.ult += bonus;
-      if (me.ult >= 100 && me.ultAt === null) warn(c, s, win, at);
+      if (me.ult >= ULT_FULL && me.ultAt === null) warn(c, s, win, at);
     }
   }
   if (!s.result) g.next = surgeNext(c, g, at);
@@ -563,7 +567,11 @@ export function pvpLimit(c: PvpConfig, s: Pick<PvpState, 'surge'>) {
 }
 /** 這一場最晚在第幾毫秒結束（突發事件每次都拖到最長）：伺服器重算已結束場次用。 */
 export function pvpMaxMs(c: PvpConfig) {
-  return c.seconds * 1000 + (c.surge ? c.surge.pct.length * c.surge.max : 0);
+  return c.seconds * 1000 + (c.surge ? c.surge.pct.reduce((n, _, i) => n + pvpSurgeMax(c, PVP_SURGE_KINDS[i % PVP_SURGE_KINDS.length]), 0) : 0);
+}
+/** 這一類突發事件最長幾毫秒。 */
+export function pvpSurgeMax(c: PvpConfig, kind: PvpKind) {
+  return c.surge?.maxBy?.[kind] ?? c.surge?.max ?? 0;
 }
 /**
  * 疲乏：最近 30 秒自己隊伍答對的題裡，這一類超過 60%，效果逐漸降到最低 60%（全部同一類時）。
@@ -672,7 +680,7 @@ function landUlt(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
   me.ultSeats = [];
   if (dmg > 0) hurt(c, s, other(team), dmg, at);
   // 預告期間又蓄滿了：馬上預告下一發
-  if (!s.result && me.ult >= 100) warn(c, s, team, at);
+  if (!s.result && me.ult >= ULT_FULL) warn(c, s, team, at);
 }
 function warn(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
   const me = s.side[team];
@@ -745,8 +753,14 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     return s;
   }
   if (a.op === 'team') {
-    // 老師換隊：事件中才有作用（這個人的事件題跟著搬、兩隊人數更新）
+    // 換隊、中途加入：兩隊人數更新（事件開始時的人數用）；事件中這個人的事件題跟著搬
     const cur = s.surge?.cur;
+    if (a.ws && !cur)
+      for (const t of PVP_TEAMS)
+        if (a.ws[t] > 0) {
+          s.side[t].w = a.ws[t];
+          s.side[t].acted = true;
+        }
     if (cur) {
       if (a.ws) for (const t of PVP_TEAMS) cur.w[t] = Math.max(1, a.ws[t] || 0);
       const mine = cur.by[String(a.seat)];
@@ -783,7 +797,7 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     // 答錯：對方的大招計量 +3%（人數換算）
     foe.ult = Math.min(PVP_ULT_CAP, foe.ult + c.wrongGauge * k);
     push(s, { t: a.t, k: 'wrong', team: a.team, seat: a.seat, kind: a.kind });
-    if (foe.ult >= 100 && foe.ultAt === null) warn(c, s, other(a.team), a.t);
+    if (foe.ult >= ULT_FULL && foe.ultAt === null) warn(c, s, other(a.team), a.t);
     return s;
   }
   x.ok[a.kind]++;
@@ -849,7 +863,7 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     x.gauge += gained;
     me.ultBy.push(a.seat);
     push(s, { t: a.t, k: 'charge', team: a.team, seat: a.seat, n: Math.round(me.ult), ...tag });
-    if (me.ult >= 100 && me.ultAt === null) warn(c, s, a.team, a.t);
+    if (me.ult >= ULT_FULL && me.ultAt === null) warn(c, s, a.team, a.t);
   }
   return s;
 }

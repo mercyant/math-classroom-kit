@@ -172,7 +172,10 @@ export function pvpDraw(bank: RaidBank, seat: PvpSeat, kind: unknown, now: numbe
   const rs = seat as unknown as Parameters<typeof newQuestion>[1];
   // 同一類又按一次：原題奉還；換一類、或跨過突發事件（事件中抽的、事件前抽的）：換新題
   if (seat.cur?.kind !== kind || seat.cur?.sg !== sg) {
+    const prevAt = seat.cur?.at ?? 0;
     newQuestion(bank, rs, kind as PvpKind, now);
+    // 出題憑證（at）每次都不一樣：同一毫秒再抽也往後加 1
+    if (seat.cur && seat.cur.at <= prevAt) seat.cur.at = prevAt + 1;
     if (sg !== undefined && seat.cur) seat.cur.sg = sg;
   }
   return pvpQuestion(bank, seat)!;
@@ -340,7 +343,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
             const g = record(c.surge);
             assert(Array.isArray(g.pct) && g.pct.length >= 1 && g.pct.length <= 5, '紅藍魔王對決設定不正確');
             return {
-              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}) },
+              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}), ...(g.maxBy !== undefined ? { maxBy: (() => { const m = record(g.maxBy); return Object.fromEntries(PVP_KINDS.map((k) => [k, integer(m[k], 1000, 600_000)])); })() } : {}) },
               seed: integer(c.seed ?? 1, 0, 2147483647),
             };
           })()

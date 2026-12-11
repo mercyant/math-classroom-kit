@@ -51,6 +51,12 @@ async function setup(seats = [1, 2, 3, 4, 5, 6]) {
   };
   return { f, s, ctl, right };
 }
+// 作答一定要帶畫面上那一題的 ID 和出題憑證：測試沒帶就從學生畫面補上
+async function withTok(f, s, who, body) {
+  if (body.op !== 'answer' || 'q' in body) return body;
+  const q = (await f.call('/api/student/session', 'GET', null, who)).body.pvp?.mine?.question;
+  return q ? { ...body, q: q.id, tok: q.tok } : body;
+}
 const go = (f, s) => (f.data.sessions[s.id].session.pvp.startedAt -= 4000);
 
 test('分隊：上線的同學蛇形分兩隊；開戰前可以選角色，開戰後換角色要等 20 秒', async () => {
@@ -62,7 +68,7 @@ test('分隊：上線的同學蛇形分兩隊；開戰前可以選角色，開�
   assert.equal(tv.run.roster.red.length + tv.run.roster.blue.length, 6);
   assert.equal(tv.run.config.lenK, 1.6);
   const run = tv.run;
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   assert.equal((await pvp('seat1', { op: 'role', role: 'guard' })).status, 200);
   assert.equal((await pvp('seat1', { op: 'role', role: 'caster' })).status, 200, 'free before the battle');
   assert.equal((await pvp('seat1', { op: 'role', role: 'king' })).status, 400);
@@ -80,7 +86,7 @@ test('抽題與作答：選招抽題、答對出招、答錯鎖 5 秒、學生�
   const { f, s, ctl, right } = await setup([1, 2, 3, 4, 5]);
   await ctl({ action: 'pvp-start', seconds: 480 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   await pvp('seat1', { op: 'role', role: 'archer' });
   assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).status, 409, 'countdown');
   go(f, s);
@@ -121,7 +127,7 @@ test('隊長號令與署名：只有隊長能下令（冷卻 40 秒）、署名�
   const { f, s, ctl } = await setup();
   await ctl({ action: 'pvp-start', seconds: 600 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   go(f, s);
   const cap = run.roster.red[0];
   const mate = run.roster.red[1];
@@ -159,7 +165,7 @@ test('結束與紀錄：結算有排行榜；CSV、備份還原保留對決；�
   const { f, s, ctl, right } = await setup([1, 2]);
   await ctl({ action: 'pvp-start', seconds: 300 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   go(f, s);
   await pvp('seat1', { op: 'role', role: 'caster' });
   const q = (await pvp('seat1', { op: 'draw', kind: 'ultimate' })).body.question;
@@ -219,7 +225,7 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   await ctl({ action: 'pvp-start', seconds: 480 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
   assert(run.config.surge && Number.isInteger(run.config.seed), 'new runs carry the surge rules and a seed');
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   assert.equal((await ctl({ action: 'pvp-surge' })).status, 409, 'not before the battle starts');
   go(f, s);
   await pvp('seat1', { op: 'role', role: 'archer' });
@@ -268,7 +274,7 @@ test('突發事件（Codex 審核）：學生看不到別人的事件明細；�
   const { f, s, ctl, right } = await setup([1, 2, 3, 4]);
   await ctl({ action: 'pvp-start', seconds: 480 });
   const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
-  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  const pvp = (who, body) => withTok(f, s, who, body).then((b) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...b }, who));
   go(f, s);
   for (const n of [1, 2, 3, 4]) await pvp(`seat${n}`, { op: 'role', role: 'archer' });
   assert.equal((await ctl({ action: 'pvp-surge' })).status, 200);
@@ -276,7 +282,7 @@ test('突發事件（Codex 審核）：學生看不到別人的事件明細；�
   const two = async (who) => {
     for (let i = 0; i < 2; i++) {
       const q = (await pvp(who, { op: 'draw', kind: 'attack' })).body.question;
-      assert.equal((await pvp(who, { op: 'answer', choice: right(q), q: q.id })).status, 200);
+      assert.equal((await pvp(who, { op: 'answer', choice: right(q), q: q.id, tok: q.tok })).status, 200);
     }
   };
   await two('seat1');

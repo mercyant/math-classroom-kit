@@ -2904,6 +2904,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         const team = run.team ? crossJoin(run, seatNo) : undefined;
         if (joined) syncCrossRun(s);
         // 紅藍對決：選角色、隊長號令與署名；選一招（L1／L2／L3）拿那一級的題目；送出後記成戰況動作
+        if (joined && run.pvp && team && crossPvpElapsed(run, t) > 0) crossPvpPlay(s, run).actions.push(pvpMoveAction(crossBattle(run)!, seatNo, team, crossPvpElapsed(run, t)));
         const pvp = run.pvp ? { b: crossBattle(run)!, play: crossPvpPlay(s, run), elapsed: Math.max(0, crossPvpElapsed(run, t)), state: crossPvpState(run, s, t) } : null;
         const pseat = pvp ? (pvp.play.seats[String(seatNo)] ||= { used: {} }) : null;
         const sg = pvp?.state.surge?.cur;
@@ -3073,7 +3074,9 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         assert(!run.endedAt, '這一場已經結束', 409);
         // 中途才加入：分到人少的一隊
         if (!run.teams[String(user.seat)]) {
-          pvpJoin(run, user.seat!);
+          const team = pvpJoin(run, user.seat!);
+          // 開戰後才加入：記一筆 team 動作（兩隊人數變了；突發事件的 80% 門檻、事件開始時的人數用）
+          if (pvpElapsed(run, t) > 0) play.actions.push(pvpMoveAction(run, user.seat!, team, pvpElapsed(run, t)));
           syncPvpRun(s);
         }
         const elapsed = pvpElapsed(run, t);
@@ -3109,9 +3112,8 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         }
         assert(body.op === 'answer', '未知的操作');
         // 送出的是畫面上的那一題嗎（另一個分頁換過題、舊的送出晚到）：不是就不判分、不動題目
-        if (body.q !== undefined) assert(seat.cur && seat.cur.id === body.q, '這一題已經換了，請看新的題目', 409);
-        // 出題憑證（同一題重抽時選項順序會重洗：題目 ID 一樣也要對得上這一次）
-        if (body.tok !== undefined) assert(seat.cur && seat.cur.at === body.tok, '這一題已經換了，請看新的題目', 409);
+        // 送出的一定要是這一次出的題（題目 ID＋出題憑證；同一題重抽時選項順序會重洗）
+        assert(seat.cur && seat.cur.id === body.q && seat.cur.at === body.tok, '這一題已經換了，請看新的題目', 409);
         // 事件開始前抽的別類題目、或上一次事件中抽的題目（事件已經結算）：不算，要重新選
         const stale = seat.cur && ((sg && seat.cur.kind !== sg.kind) || (seat.cur.sg !== undefined && seat.cur.sg !== sg?.i));
         if (stale) {

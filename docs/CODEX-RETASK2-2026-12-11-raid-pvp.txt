@@ -1,0 +1,14 @@
+你是資深程式審核者。請用繁體中文做第 3 輪複審：第 2 輪結果在 docs/CODEX-REREVIEW-2026-12-11-raid-pvp.md（7 項部分修復＋3 條新阻擋）。
+修正在 commit 6688f14（git show 6688f14）。這是唯讀審核：不要修改檔案、不要執行會寫入的指令、不要裝套件、不要啟動伺服器。
+
+請逐條判斷第 2 輪列出的問題是否已修好（已修／部分／未修，附理由與檔案:行號），並檢查修正本身有沒有引入新問題，特別是：
+op:'team' 動作（shared/raid-pvp.ts pvpAct、worker/raid-pvp.ts pvpMoveAction／restorePvp／pvpCaptains、worker/app.ts pvp-team 與 cross-pvp-team）、
+surgeAnswer 用 ws 直接設定人數、pvpSurgeForStudent 的彙總假明細是否仍洩漏個人分布、題目 tok／sg 的前後端核對、
+src/raid-pvp-ui.ts liveQuestion、src/cross-live.ts mergeCrossPush 與 maybeSettle、src/main.ts 的 revision 合併。
+注意：此功能（feat/raid-pvp）從未部署，沒有既有正式場次紀錄。
+
+輸出格式：
+## 第 2 輪問題逐條複核
+## 新發現的阻擋
+## 可記為已知限制
+沒有阻擋就明寫「無阻擋項目」。

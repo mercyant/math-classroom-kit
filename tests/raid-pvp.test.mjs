@@ -303,10 +303,12 @@ test('突發事件：依序記憶→理解→應用，每場 3 次；事件中�
   const c = S();
   const s = P.pvpReplay(c, [], P.pvpMaxMs(c));
   assert.deepEqual(s.surge.done.map((d) => d.kind), ['attack', 'shield', 'ultimate']);
-  // 沒人作答：每次都拖滿 40 秒，結束時間延後 2 分鐘
-  assert.equal(c.surge.max, 40_000);
-  assert.equal(s.surge.paused, 120_000);
-  assert.equal(s.endAt, 480_000 + 120_000);
+  // 沒人作答：每次都拖滿上限（記憶 40、理解 60、應用 90 秒），結束時間延後 3 分 10 秒
+  assert.deepEqual(c.surge.maxBy, { attack: 40_000, shield: 60_000, ultimate: 90_000 });
+  assert.deepEqual(s.surge.done.map((d) => d.end - d.at), [40_000, 60_000, 90_000]);
+  assert.equal(s.surge.paused, 190_000);
+  assert.equal(s.endAt, 480_000 + 190_000);
+  assert.equal(P.pvpMaxMs(c), 480_000 + 190_000);
   const final = s.log.find((x) => x.k === 'final');
   assert.ok(s.surge.done.every((d) => d.end <= final.t));
 });
@@ -393,11 +395,11 @@ test('突發事件：兩隊差 5 個百分點以內平手（沒有加碼）；�
   const full = P.pvpReplay(c, [], P.pvpMaxMs(c));
   const ev2 = full.surge.done[1].at,
     ev3 = full.surge.done[2].at;
-  const s2 = P.pvpReplay(c, [ans(ev2 + 100, 1, 'red', 'shield', true, 1), ans(ev2 + 200, 1, 'red', 'shield', true, 1)], ev2 + 40_000);
+  const s2 = P.pvpReplay(c, [ans(ev2 + 100, 1, 'red', 'shield', true, 1), ans(ev2 + 200, 1, 'red', 'shield', true, 1)], ev2 + 60_000);
   assert.equal(s2.surge.done[0].win, null, '第 1 次沒人作答：兩隊都 0%');
   assert.equal(s2.surge.done[1].win, 'red');
   assert.equal(s2.side.red.shield, 15_000);
-  const s3 = P.pvpReplay(c, [ans(ev2 + 100, 1, 'red', 'shield', true, 1), ans(ev3 + 100, 1, 'blue', 'ultimate', true, 1), ans(ev3 + 200, 1, 'blue', 'ultimate', true, 1)], ev3 + 40_000);
+  const s3 = P.pvpReplay(c, [ans(ev2 + 100, 1, 'red', 'shield', true, 1), ans(ev3 + 100, 1, 'blue', 'ultimate', true, 1), ans(ev3 + 200, 1, 'blue', 'ultimate', true, 1)], ev3 + 90_000);
   assert.equal(s3.surge.done[2].win, 'blue');
   assert.equal(s3.side.blue.ult, 50);
 });
@@ -416,10 +418,12 @@ test('突發事件：老師提早發動（10 秒預告後開始），總數仍 3
   // 進行中：不動
   assert.equal(P.pvpSurgeEarly(c, P.pvpReplay(c, [call(20_000)], 40_000), 40_000), null);
   // 太靠近決戰時刻（開始後不到 15 秒就進決戰）：不能提早
-  // （沒人作答的場次：三次都拖滿 40 秒，決戰時刻從 540 秒開始）
-  const late = P.pvpReplay(c, [], 520_000);
-  assert.equal(P.pvpSurgeEarly(c, { ...late, surge: { ...late.surge, cur: null, next: 999_999 } }, 520_000), null);
-  assert.equal(P.pvpSurgeEarly(c, { ...late, surge: { ...late.surge, cur: null, next: 999_999 } }, 510_000), 520_000);
+  // （沒人作答的場次：三次都拖滿上限 40＋60＋90 秒，決戰時刻從 610 秒開始）
+  const fin = P.pvpMaxMs(c) - c.finalMs;
+  const late = P.pvpReplay(c, [], fin - 20_000);
+  assert.equal(fin, 610_000);
+  assert.equal(P.pvpSurgeEarly(c, { ...late, surge: { ...late.surge, cur: null, next: 999_999 } }, fin - 20_000), null);
+  assert.equal(P.pvpSurgeEarly(c, { ...late, surge: { ...late.surge, cur: null, next: 999_999 } }, fin - 30_000), fin - 20_000);
   // 還剩幾題
   s = P.pvpReplay(c, [call(20_000), ans(31_000, 5, 'blue', 'attack', true, 3)], 31_000);
   assert.equal(P.pvpSurgeLeft(c, s, 5), 1);
@@ -526,7 +530,8 @@ test('突發事件（Codex 複審）：事件中老師換隊記一筆 team 動�
   assert.equal(s.surge.done[0].end, at + 1014);
   // 不在事件中的換隊不影響戰況
   const calm = [ans(1000, 1, 'red', 'attack', true, 5), { t: 2000, seat: 1, team: 'blue', kind: 'attack', op: 'team', w: 6, ws: { red: 4, blue: 6 } }];
-  assert.deepEqual(P.pvpReplay(c, calm, 3000).side, P.pvpReplay(c, calm.slice(0, 1), 3000).side);
+  const hp = (x) => [x.side.red.hp, x.side.blue.hp, x.side.red.ult, x.side.blue.ult];
+  assert.deepEqual(hp(P.pvpReplay(c, calm, 3000)), hp(P.pvpReplay(c, calm.slice(0, 1), 3000)));
 });
 
 test('血量固定精度：數學上恰好歸零就判勝（不會剩 1e-12）', () => {
