@@ -1,6 +1,11 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-11（Worker 版本 3b847e43；第 4 章對戰題型改成五種可複選，合併 feat/quad-type-picker → main 11e5096）
+
+- 由 909 班精熟護照那次部署一起上線：從主資料夾 main a31ee09 部署（含 11e5096）。部署前線上版本 dc59787a（回退：`npx wrangler rollback dc59787a-8782-4936-8666-7117d0b36b29 --env production`）。合併後：`npm run check` 287／287；e2e quad-duel＋stage-focus 21／21、games＋cross-duel＋mastery 21／21。正式站：首頁 200、`/m/` 200、登入頁無 console error；前端 index-DXN2X4Ul.js 含五種題型按鈕與「至少要選一種題型」提示。
+- 解一元二次方程式大屏對戰：開始設定與遊戲區卡片改成五個可複選的題型（提公因式、乘法公式、十字交乘、配方法、公式解；題型＝最佳做法，開平方歸配方法），網址 `?types=`，舊 `?focus=` 相容；提公因式、乘法公式題池擴大。細節見 docs/REVIEW-2026-12-11-quad-types.md。
+
 ## 已部署 — 2026-12-10（Worker 版本 dc59787a；第 4 章對戰改成「選方法 → 拖拉計算過程 → 拖答案卡」，合併 feat/g8-4-quad-steps → main 9ccfab1）
 
 - 從主資料夾 main 9ccfab1 部署（含專注模式 cf23b6d、精熟評量 789660f）。部署前線上版本 94a10b74（回退：`npx wrangler rollback 94a10b74-a9ad-41e7-b15d-064ad97c5ed5 --env production`）。部署前：`npm run check` 279／279；e2e quad-duel＋stage-focus 20／20、games＋cross-duel＋mastery 21／21。冒煙檢查：首頁 200、`/m/` 200、`/api/config` 200、`/api/mastery` 401（未登入，正常）；前端 index-CNrVsXBa.js 含新版對戰（方法卡、答案框）、專注、精熟；登入頁無 console error。
