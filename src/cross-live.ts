@@ -301,7 +301,8 @@ function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
   const it = v.mine?.item;
   if (!it || it.sg === undefined || !v.pvp) return it;
   if (!pvpNow(crossPvpLive(v)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg)) return it;
-  // 事件已經結算：從本機拿掉（之後時鐘被較早的快照往回校準，也不會再出現）
+  // 事件已經結算：從本機拿掉，並記成「不再顯示」（之後時鐘被較早的快照往回校準、或晚到的回應帶回來，也不會再出現）
+  crossLocal.done.add(it.id);
   delete v.mine!.item;
   return undefined;
 }

@@ -96,10 +96,10 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       if (!live()) return;
       const m = mine();
       const ok = fresh(r.revision);
-      // 畫面上已經是另一題（另一個分頁換過題）、或較新的畫面已經是另一次作答的冷卻（另一個分頁答完別題）：
-      // 這一題的回饋與音效不再顯示，免得和別題的結果混在一起
-      const otherLock = !ok && !!m.lockUntil && m.lockUntil > Date.now() && m.lockUntil !== r.lockUntil;
-      const newer = (!!m.question && !(m.question.id === q.id && m.question.tok === q.tok)) || otherLock;
+      // 畫面上已經是另一題（另一個分頁換過題）、或較新的畫面顯示已經答過更後面的題（另一個分頁答完別題）：
+      // 這一題的回饋與音效不再顯示，免得和別題的結果混在一起（出題憑證是遞增序號，不靠裝置時鐘）
+      const later = m.lastTok !== undefined && q.tok !== undefined && m.lastTok > q.tok;
+      const newer = (!!m.question && !(m.question.id === q.id && m.question.tok === q.tok)) || later;
       if (!newer) {
         if (r.correct) D.playCorrect();
         pvpLocal.flash = pvpFlashHtml(r, q.options);

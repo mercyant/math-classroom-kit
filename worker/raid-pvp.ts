@@ -210,6 +210,7 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
   const ws = pvpSize(run);
   // 突發事件中另外記兩隊人數（80% 門檻用：有人中途加入時，另一隊的作答也會更新人數）
   play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: ws[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}), ...(surge ? { ws } : {}) });
+  seat.lastTok = pvpTok(cur);
   delete seat.cur;
   // 答錯鎖 5 秒（應用題 3 秒）；突發事件中只鎖 2 秒
   if (!ok) seat.lockUntil = now + (surge && run.config.surge ? run.config.surge.lock : cur.kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
@@ -295,6 +296,7 @@ export function pvpView(bank: RaidBank | undefined, run: PvpRun, store: PvpStore
       if (q) view.mine.question = q;
     }
     if (seat?.lockUntil && seat.lockUntil > now && !over) view.mine.lockUntil = seat.lockUntil;
+    if (seat?.lastTok !== undefined) view.mine.lastTok = seat.lastTok;
   }
   if (all) view.results = all.filter((r) => String(r.seat) === me);
   return view;
