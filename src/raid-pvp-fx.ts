@@ -206,10 +206,18 @@ export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, fresh:
   const layer = layerOf(host);
   const over = !!s.result || !!board.querySelector('[data-testid="pvp-result"]');
   if (over) {
-    if (layer.firstChild) layer.replaceChildren();
-    // 致勝的那一擊（和結算同一次更新到）：還是演出落點，不留常駐效果
-    const last = fresh.filter((e) => (e.k === 'ult' || e.k === 'atk') && e.team).at(-1);
+    // 結束：常駐效果、飛行中的普攻收掉；已經在演的落點、大招讓它演完（各自到時間自己移除）
+    layer.querySelectorAll(':scope > .pvp-fx-keep, :scope > .pvp-fx-proj, :scope > .pvp-fx-banner').forEach((x) => x.remove());
+    // 致勝的那一擊（和結算同一次更新到）：直接演出落點（不飛行），只演一次
+    const last = fresh.filter((e) => (e.k === 'ult' || e.k === 'atk' || e.k === 'surgeEnd') && (e.team || e.k === 'surgeEnd')).at(-1);
     if (last?.k === 'ult') ult(layer, board, last, last.team!);
+    else if (last?.k === 'atk') {
+      const to = castleBox(layer, board, pvpOther(last.team!));
+      if (to) spawn(layer, `pvp-fx-atk pvp-fx-hit big ${THEME[last.team!]}`, around(to.x + to.w / 2, to.y + to.h / 2, Math.max(60, Math.min(160, to.w * 0.5))), 900, sparks(10));
+    } else if (last?.k === 'surgeEnd' && last.team) {
+      const to = castleBox(layer, board, pvpOther(last.team));
+      if (to) spawn(layer, `pvp-fx-atk pvp-fx-hit big ${THEME[last.team]}`, around(to.x + to.w / 2, to.y + to.h / 2, Math.max(60, Math.min(160, to.w * 0.5))), 900, sparks(10));
+    }
     return;
   }
   persistent(layer, board, s, over);

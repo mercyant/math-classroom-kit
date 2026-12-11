@@ -455,6 +455,9 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
     const side = s.side[team];
     if (side.ultAt !== null) side.ultAt += dur;
     if (side.orderAt !== null) side.orderAt += dur;
+    // 近期出招（疲勞、陣型、連擊的時間窗）也一起暫停：事件前（含事件中送出的事件前題目，記在事件開始那一刻）的招式不會因為事件而過期
+    for (const r of side.recent) if (r.t <= cur.at) r.t += dur;
+    for (const r of side.busy) if (r.t <= cur.at) r.t += dur;
   }
   const ok = { red: 0, blue: 0 };
   for (const [seat, x] of Object.entries(cur.by)) {
@@ -938,7 +941,7 @@ export function pvpAlerts(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): 
   if (foe.shield >= 8000) out.push({ text: `敵方護盾還有 ${sec(foe.shield)} 秒，普攻打不進去，改蓄大招`, flash: ['ultimate'], level: 'warn' });
   else if (foe.shield === 0 && foe.ultAt === null && me.ultAt === null && out.length === 0) out.push({ text: '敵方沒有護盾，普攻直接打到城堡！', flash: ['attack'], level: 'info' });
   if (pvpFinal(c, s, t) && !s.result) out.unshift({ text: '決戰時刻！最後 60 秒傷害 ×1.5', flash: [], level: 'danger' });
-  if (me.low && !s.result) out.push({ text: `背水一戰：大招能量 ×${1 + c.lowGauge / 100}`, flash: ['ultimate'], level: 'warn' });
+  if (me.low && me.hp < (c.hp * c.low) / 100 && !s.result) out.push({ text: `背水一戰：大招能量 ×${1 + c.lowGauge / 100}`, flash: ['ultimate'], level: 'warn' });
   return out;
 }
 

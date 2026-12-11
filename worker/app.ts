@@ -2187,15 +2187,18 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             // 等待大廳 →「開始」：用大廳的設定開戰，倒數 5 秒
             const lobby = session.raidLobby;
             assert(lobby, '目前沒有等待中的魔王戰', 409);
-            // 別的分頁換成另一個大廳：舊畫面的按鈕不算
-            assert(body.lobbyAt === undefined || body.lobbyAt === lobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
+            // 按鈕綁著畫面上的那一個大廳：別的分頁換成另一個大廳時，舊畫面的按鈕不算
+            assert(body.lobbyAt === lobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
+            // 大廳開著時老師又在這一頁開了作答、拍照或錯題練習：不直接收掉，請老師先收起
+            const quizLive = !!session.quiz && !session.quiz.endedAt;
+            assert(!session.activityOpen && !session.photoOpen && !session.practice && !quizLive && !session.pkLobby, '這一頁正在作答或練習，先收起再開始魔王戰', 409);
             assert(raidBank(session.lessonId), '這一課沒有魔王戰題庫', 409);
             if (lobby.mode === 'pvp') startPvp(state, s, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS, lobby.at % 2147483647);
             else startRaid(state, s, lobby.difficulty, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS);
             break;
           }
           case 'raid-lobby-close':
-            assert(!session.raidLobby || body.lobbyAt === undefined || body.lobbyAt === session.raidLobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
+            assert(!session.raidLobby || body.lobbyAt === session.raidLobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
             session.raidLobby = null;
             break;
           case 'raid-end': {

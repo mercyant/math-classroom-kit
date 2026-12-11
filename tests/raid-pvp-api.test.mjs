@@ -232,13 +232,14 @@ test('遊戲區：魔王戰卡選「紅藍對決」先開等待大廳（QR、預
   assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'pvp', seconds: 480, token: p2.token })).body.lobby, true);
   // 開始：用大廳的設定、倒數 5 秒，大廳收起；分隊和大廳顯示的一樣
   const t0 = Date.now();
-  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go' })).status, 200);
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go' })).status, 409, 'the button carries its lobby');
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go', lobbyAt: f.data.sessions[sid].session.raidLobby.at })).status, 200);
   const st = f.data.sessions[sid].session;
   assert.equal(st.raidLobby, null);
   assert.equal(st.pvp.seconds, 480);
   assert(st.pvp.startedAt >= t0 + 4900 && st.pvp.startedAt <= Date.now() + 5000, '5-second countdown');
   assert.deepEqual(st.pvp.teams, tv.raidLobbyInfo.teams);
-  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go' })).status, 409, 'no lobby any more');
+  assert.equal((await f.call(`/api/sessions/${sid}/control`, 'POST', { action: 'raid-lobby-go', lobbyAt: 1 })).status, 409, 'no lobby any more');
   const r = { pvpId: st.pvp.id };
   // Codex 審核：大廳開著又開了別的活動 → 大廳收起，舊大廳的「開始」不能把那個活動關掉；別的分頁換過的大廳不算
   const { body: v2 } = await f.call(`/api/sessions/${sid}`);
@@ -388,6 +389,10 @@ test('等待大廳（Codex 審核）：開了課後檢核大廳就收起；舊�
   const at = f.data.sessions[sid].session.raidLobby.at;
   assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at - 1 })).status, 409, 'another lobby');
   assert.equal((await ctl({ action: 'raid-lobby-close', lobbyAt: at - 1 })).status, 409);
+  // 同一頁開了作答（魔王戰頁也有題目時）：「開始」不會直接收掉，要老師先收起
+  f.data.sessions[sid].session.activityOpen = true;
+  assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at })).status, 409, 'open answers are not closed by the lobby');
+  f.data.sessions[sid].session.activityOpen = false;
   assert.equal((await ctl({ action: 'quiz-class', seconds: 600 })).status, 200);
   assert.equal(f.data.sessions[sid].session.raidLobby, null, 'lobby closed by the quiz');
   assert.equal((await ctl({ action: 'raid-lobby-go', lobbyAt: at })).status, 409);

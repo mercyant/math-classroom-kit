@@ -1606,7 +1606,7 @@ function teacherPanel(a: Activity | undefined, screen: boolean) {
   const modeSwitch = onRaidPage && !s.raid && !s.pvp ? `<div class="raid-mode-switch" role="group" aria-label="魔王戰模式">${(['coop', 'pvp'] as const).map((m) => `<button type="button" class="chip ${raidMode() === m ? 'selected' : ''}" data-action="raid-mode" data-mode="${m}" data-testid="raid-mode-${m}">${m === 'coop' ? '全班合作' : '紅藍對決'}</button>`).join('')}</div>` : '';
   const lobby = s.raidLobby && !s.raid && !s.pvp ? s.raidLobby : null;
   const raidSection = lobby
-    ? `<section class="quiz-tools raid-tools" id="raid-lobby-panel" data-testid="raid-lobby-panel"><header><strong>${icon('users')}等待加入・${lobby.mode === 'pvp' ? '紅藍對決' : `全班合作魔王戰（${RAID_DIFFICULTY_NAME[lobby.difficulty]}）`}</strong></header><p class="quiz-status">${lobby.seconds / 60} 分鐘・已加入 <b data-testid="raid-lobby-count">${(view!.roster || []).filter((r) => r.online).length}</b> 人</p><p class="muted small-text">學生掃大螢幕的 QR Code 加入；人到齊後按「開始」，倒數 5 秒開戰。開戰後才進來的同學${lobby.mode === 'pvp' ? '會分到人少的一隊' : '一樣可以加入'}。</p><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary', 'bolt', 'data-testid="raid-lobby-go"')}${btn('取消', 'raid-lobby-close', 'quiet', 'x', 'data-testid="raid-lobby-close"')}</div></section>`
+    ? `<section class="quiz-tools raid-tools" id="raid-lobby-panel" data-testid="raid-lobby-panel"><header><strong>${icon('users')}等待加入・${lobby.mode === 'pvp' ? '紅藍對決' : `全班合作魔王戰（${RAID_DIFFICULTY_NAME[lobby.difficulty]}）`}</strong></header><p class="quiz-status">${lobby.seconds / 60} 分鐘・已加入 <b data-testid="raid-lobby-count">${(view!.roster || []).filter((r) => r.online).length}</b> 人</p><p class="muted small-text">學生掃大螢幕的 QR Code 加入；人到齊後按「開始」，倒數 5 秒開戰。開戰後才進來的同學${lobby.mode === 'pvp' ? '會分到人少的一隊' : '一樣可以加入'}。</p><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary', 'bolt', `data-testid="raid-lobby-go" data-lobby-at="${lobby.at}"`)}${btn('取消', 'raid-lobby-close', 'quiet', 'x', `data-testid="raid-lobby-close" data-lobby-at="${lobby.at}"`)}</div></section>`
     : pvpOn
     ? `<section class="quiz-tools raid-tools" id="pvp-panel" data-testid="pvp-panel">${modeSwitch}<div id="pvp-panel-body">${pvpPanel()}</div></section>`
     : onRaidPage || s.raid
@@ -2326,7 +2326,7 @@ function raidLobbyBoardHtml() {
   const list = teams
     ? `<div class="lobby-teams"><div class="lobby-team t-red" data-testid="lobby-team-red"><h3>🔥 烈焰軍團 <b>${on.filter((n) => teams[String(n)] === 'red').length}</b> 人</h3><p>${on.filter((n) => teams[String(n)] === 'red').map((n) => chip(n)).join('') || '<span class="muted">—</span>'}</p></div><div class="lobby-team t-blue" data-testid="lobby-team-blue"><h3>❄️ 寒霜軍團 <b>${on.filter((n) => teams[String(n)] === 'blue').length}</b> 人</h3><p>${on.filter((n) => teams[String(n)] === 'blue').map((n) => chip(n)).join('') || '<span class="muted">—</span>'}</p></div></div><p class="muted small-text">預定分隊：依學習紀錄蛇形分隊，按「開始」時定案；開戰後才加入的同學分到人少的一隊。</p>`
     : `<p class="lobby-list">${on.map((n) => chip(n)).join('') || '<span class="muted">還沒有人加入</span>'}</p>`;
-  return `<section class="raid-lobby-board" data-testid="raid-lobby-board"><header><h2>${lobby.mode === 'pvp' ? '⚔ 紅藍魔王對決' : '🐉 全班合作魔王戰'}・等待加入</h2><p>${lobby.seconds / 60} 分鐘${lobby.mode === 'coop' ? `・${RAID_DIFFICULTY_NAME[lobby.difficulty]}` : ''}・老師按「開始」後倒數 5 秒開戰</p></header><div class="lobby-body"><div class="lobby-join">${qr.src ? `<img src="${qr.src}" width="220" height="220" alt="學生入口 QR Code" data-testid="lobby-qr">` : '<div class="lobby-qr-wait"></div>'}<p>班級代碼 <code class="class-code" data-testid="lobby-code">${esc(info.code)}</code></p><p class="lobby-url">${esc(qr.url)}</p></div><div class="lobby-who"><h3>已加入 <b data-testid="lobby-count">${on.length}</b> 人</h3>${list}</div></div><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary big', 'bolt', 'data-testid="lobby-go"')}</div></section>`;
+  return `<section class="raid-lobby-board" data-testid="raid-lobby-board"><header><h2>${lobby.mode === 'pvp' ? '⚔ 紅藍魔王對決' : '🐉 全班合作魔王戰'}・等待加入</h2><p>${lobby.seconds / 60} 分鐘${lobby.mode === 'coop' ? `・${RAID_DIFFICULTY_NAME[lobby.difficulty]}` : ''}・老師按「開始」後倒數 5 秒開戰</p></header><div class="lobby-body"><div class="lobby-join">${qr.src ? `<img src="${qr.src}" width="220" height="220" alt="學生入口 QR Code" data-testid="lobby-qr">` : '<div class="lobby-qr-wait"></div>'}<p>班級代碼 <code class="class-code" data-testid="lobby-code">${esc(info.code)}</code></p><p class="lobby-url">${esc(qr.url)}</p></div><div class="lobby-who"><h3>已加入 <b data-testid="lobby-count">${on.length}</b> 人</h3>${list}</div></div><div class="tool-row">${btn('開始', 'raid-lobby-go', 'primary big', 'bolt', `data-testid="lobby-go" data-lobby-at="${lobby.at}"`)}</div></section>`;
 }
 /** 冒險地圖：老師在魔王戰那一頁、還沒開戰（或已經關閉）時顯示。 */
 function showRaidMap() {
@@ -3357,7 +3357,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       view = n;
       studentSlide = n.session.slideIndex;
       draft = [];
-      if (n.session.activityOpen) studentTab = 'answer';
+      if (n.session.activityOpen || n.session.raidLobby || n.session.pvp) studentTab = 'answer';
       cheerIfCorrect(n, true); // 重新整理時不重播
       renderSession();
       updateSync(true);
@@ -3377,6 +3377,8 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       const opened = n.session.activityOpen && (!view.session.activityOpen || changed);
       const newQuiz = !!n.session.quiz && n.session.quiz.id !== view.session.quiz?.id;
       const newRaid = !!n.session.raid && n.session.raid.id !== view.session.raid?.id;
+      const newLobby = !!n.session.raidLobby && n.session.raidLobby.at !== view.session.raidLobby?.at;
+      const newPvp = !!n.session.pvp && n.session.pvp.id !== view.session.pvp?.id;
       const prevDuel = view.session.duel?.id;
       if (newRaid && user.role === 'student') {
         studentTab = 'answer';
@@ -3406,8 +3408,6 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       // 魔王戰、步驟格鬥開始：直接到作答區（和換頁同時到也一樣）
       if ((newRaid || (!!n.session.duel && n.session.duel.id !== prevDuel)) && user.role === 'student') studentTab = 'answer';
       // 等待大廳開了、紅藍對決開始：手機也直接到作答區（等待卡、選角色都在那裡）
-      const newLobby = !!n.session.raidLobby && n.session.raidLobby.at !== view.session.raidLobby?.at;
-      const newPvp = !!n.session.pvp && n.session.pvp.id !== view.session.pvp?.id;
       if ((newLobby || newPvp) && user.role === 'student') studentTab = 'answer';
       // 新的一次測驗／PK／錯題練習：清掉上一次的提示，從第 1 題開始
       if (newQuiz && user.role === 'student') {
@@ -3568,6 +3568,8 @@ async function loadStudent() {
     view = result as SessionView;
     studentSlide = view.session.slideIndex;
     draft = [];
+    // 掃 QR 進來時大廳或紅藍對決已經開了：手機直接到作答區（等待卡、選角色）
+    if (view.session.raidLobby || view.session.pvp) studentTab = 'answer';
     // 十字交乘：先依這一次的路由／課堂／場次重設本機狀態，舊路由的「判定中」或判定不會先畫出來
     crossEnsureScope(view);
     renderSession();
@@ -4419,8 +4421,8 @@ async function action(el: HTMLElement) {
       return control(act);
     case 'raid-lobby-go':
     case 'raid-lobby-close':
-      // 帶著畫面上的大廳：別的分頁已經換成另一個大廳時伺服器回 409
-      return control(act, view?.session.raidLobby ? { lobbyAt: view.session.raidLobby.at } : {});
+      // 按鈕綁著畫出它時的大廳：別的分頁已經換成另一個大廳時伺服器回 409
+      return control(act, { lobbyAt: Number(el.dataset.lobbyAt) });
     case 'raid-mode':
       prefs.set('raidMode', el.dataset.mode === 'pvp' ? 'pvp' : 'coop');
       return renderSession();

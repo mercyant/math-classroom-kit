@@ -94,6 +94,9 @@ test('raid pvp fx: correct attack and shield answers animate on the big screen',
   await expect.poll(() => fxSeen(tp), { timeout: 8000 }).toContain('pvp-fx-shield');
   // 普攻：火焰彈／冰晶飛向敵方城堡（被擋下也算普攻動畫）
   await move(students[1], sessionId, answers, 'attack');
+  // 截圖：普攻飛行中的大螢幕
+  await tp.waitForTimeout(250);
+  await tp.screenshot({ path: test.info().outputPath('board-fx-attack.png') });
   await expect.poll(() => fxSeen(tp), { timeout: 8000 }).toContain('pvp-fx-atk');
   // 動畫層蓋在大螢幕上但不擋點擊
   await expect(tp.getByTestId('pvp-fx-layer')).toHaveCSS('pointer-events', 'none');

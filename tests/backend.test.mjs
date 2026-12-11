@@ -80,7 +80,7 @@ async function gameRaid(f,body){
   const {keepLobby,...b}=body;
   const r=await f.call('/api/games/raid','POST',b);
   if(r.status===200&&r.body.lobby&&!keepLobby){
-    const go=await f.call(`/api/sessions/${r.body.sessionId}/control`,'POST',{action:'raid-lobby-go'});
+    const go=await f.call(`/api/sessions/${r.body.sessionId}/control`,'POST',{action:'raid-lobby-go',lobbyAt:f.data.sessions[r.body.sessionId].session.raidLobby.at});
     assert.equal(go.status,200,'lobby start');
     const ss=f.data.sessions[r.body.sessionId].session;
     if(ss.raid){ss.raid.startedAt-=2000;r.body.raidId=ss.raid.id;}
