@@ -1,0 +1,13 @@
+你是資深程式審核者。請用繁體中文做「複審」：上一輪審核在 docs/CODEX-REVIEW-2026-12-11-raid-pvp.md（10 條阻擋）。
+修正在 commit 4339c1b（git show 4339c1b）。這是唯讀審核：不要修改檔案、不要執行會寫入的指令、不要裝套件、不要啟動伺服器。
+
+請逐條判斷上一輪 10 條阻擋是否已正確修好（已修／部分／未修，附理由與檔案:行號），並檢查修正本身有沒有引入新問題
+（特別是：shared/raid-pvp.ts 的 ws 人數、換隊歸屬與 fix() 精度對重播決定性的影響；worker/app.ts 作答前的 q/itemId 核對與 stale 判斷；
+worker/raid-pvp.ts 學生端的 pvpSurgeForStudent、pvpView 不給過期題、restorePvp 的 quorum 與 ws；src/main.ts 的 revision 比較；
+worker/cross.ts crossPvpDue 含大招落地、submit 後重排 alarm）。
+
+輸出格式：
+## 上一輪阻擋逐條複核
+## 新發現的阻擋
+## 可記為已知限制
+沒有阻擋就明寫「無阻擋項目」。

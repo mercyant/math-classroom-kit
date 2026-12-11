@@ -1,6 +1,15 @@
 # 版本紀錄
 
 
+## 未部署 — 2026-12-11（feat/raid-pvp：紅藍魔王對決；十字交乘拔河改成紅藍對決）
+
+- 課堂新增「紅藍魔王對決」：全班分紅藍兩隊，普攻（記憶）／護盾（理解）／大招（應用）互打城堡；三種角色、三個角色排行榜、隊長輪替（號令、署名）、背水一戰、決戰時刻；每場 3 次突發事件（記憶 → 理解 → 應用，事件中戰鬥暫停）。規則與檔案見 `docs/RAID-PVP.md`。
+- 十字交乘限時對戰的拔河改成紅藍對決（L1／L2／L3 對應三招），共用同一套引擎。
+- 突發事件（老師 12/11 決定）：做完 2 題可做加分題（只加個人 ✨）；兩隊各 80% 做完或滿 40 秒就結算，沒做完算錯。
+- 遊戲性試玩：策略對打數千場、情境模擬、3 場機器學生實機試玩、國中生視角，報告與建議在 `docs/PLAYTEST-2026-12-11-raid-pvp.md`（規則調整尚未套用，等老師決定）。
+- Codex 審核第 1 輪 10 條阻擋已修（4339c1b）：`docs/CODEX-REVIEW-2026-12-11-raid-pvp.md`。
+- 測試：單元 321／321；e2e raid-pvp＋cross-pvp＋cross-live 14／14。
+
 ## 已部署 — 2026-12-10（Worker 版本 dc59787a；第 4 章對戰改成「選方法 → 拖拉計算過程 → 拖答案卡」，合併 feat/g8-4-quad-steps → main 9ccfab1）
 
 - 從主資料夾 main 9ccfab1 部署（含專注模式 cf23b6d、精熟評量 789660f）。部署前線上版本 94a10b74（回退：`npx wrangler rollback 94a10b74-a9ad-41e7-b15d-064ad97c5ed5 --env production`）。部署前：`npm run check` 279／279；e2e quad-duel＋stage-focus 20／20、games＋cross-duel＋mastery 21／21。冒煙檢查：首頁 200、`/m/` 200、`/api/config` 200、`/api/mastery` 401（未登入，正常）；前端 index-CNrVsXBa.js 含新版對戰（方法卡、答案框）、專注、精熟；登入頁無 console error。
