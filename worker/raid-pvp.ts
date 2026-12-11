@@ -90,6 +90,11 @@ export function pvpMove(b: PvpBattle, seat: number, team: PvpTeam) {
   b.teams[String(seat)] = team;
   b.roster[team].push(seat);
 }
+/** 老師換隊的紀錄（突發事件中，這個人的事件題跟著搬、兩隊人數更新；其他時候重播時不影響戰況）。 */
+export function pvpMoveAction(b: PvpBattle, seat: number, team: PvpTeam, elapsed: number): PvpAction {
+  const ws = pvpSize(b);
+  return { t: Math.max(0, elapsed), seat, team, kind: 'attack', op: 'team', w: Math.max(1, ws[team]), ws };
+}
 /** 現任隊長（elapsed：開始後第幾毫秒）。名單裡已經換到別隊的人不算。 */
 export function pvpCaptains(b: PvpBattle, actions: PvpAction[], elapsed: number): Record<PvpTeam, number | null> {
   const out = { red: null, blue: null } as Record<PvpTeam, number | null>;
@@ -97,7 +102,7 @@ export function pvpCaptains(b: PvpBattle, actions: PvpAction[], elapsed: number)
     const roster = b.roster[team].filter((seat) => b.teams[String(seat)] === team);
     out[team] = pvpCaptain(
       roster,
-      actions.filter((a) => a.team === team),
+      actions.filter((a) => a.team === team && a.op !== 'team'),
       Math.max(0, elapsed),
       b.shift[team] || 0,
     );
@@ -177,7 +182,7 @@ export function pvpQuestion(bank: RaidBank, seat: PvpSeat) {
   const q = questionFor(bank, seat.cur);
   if (!q) return undefined;
   const { kind, id, topic, stem, figure, options } = q;
-  return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options };
+  return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options, tok: seat.cur.at, ...(seat.cur.sg !== undefined ? { sg: seat.cur.sg } : {}) };
 }
 /** 作答：判斷對錯，記下動作；答錯鎖 5 秒（應用題 3 秒）。 */
 export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number, surge = false) {
@@ -227,19 +232,32 @@ export function pvpLive(b: PvpBattle, actions: PvpAction[], state: PvpState, ela
   if (user.role === 'teacher') return { ...base, state };
   const me = String(user.seat);
   const { stats, ...rest } = state;
-  return { ...base, state: { ...rest, log: rest.log.slice(-12), stats: stats[me] ? { [me]: stats[me] } : {}, ...(rest.surge ? { surge: pvpSurgeForStudent(rest.surge, me) } : {}) } };
+  return { ...base, state: { ...rest, log: rest.log.slice(-12), stats: stats[me] ? { [me]: stats[me] } : {}, ...(rest.surge ? { surge: pvpSurgeForStudent(rest.surge, me, b.config.surge?.per ?? 2) } : {}) } };
 }
 /**
- * 學生拿到的突發事件：自己的明細照給；別人只給「隊伍、題數、答對數」而且不標座號、依數值排序（兩隊完成人數、答對率照樣算得出來，
- * 看不出誰答對幾題）；別人的加分題不給。
+ * 學生拿到的突發事件：自己的明細照給；別人的只給兩隊彙總（做完幾人、總題數、總答對數），
+ * 改寫成「做完的人各 per 題、答對數平均攤」的假明細，看不出誰答對幾題、也看不出分布；別人的加分題不給。
  */
-function pvpSurgeForStudent(g: NonNullable<PvpState['surge']>, me: string): NonNullable<PvpState['surge']> {
+function pvpSurgeForStudent(g: NonNullable<PvpState['surge']>, me: string, per: number): NonNullable<PvpState['surge']> {
   if (!g.cur) return g;
-  const others = Object.entries(g.cur.by)
-    .filter(([seat]) => seat !== me)
-    .map(([, x]) => ({ team: x.team, n: x.n, ok: x.ok }))
-    .sort((a, b) => a.team.localeCompare(b.team) || a.n - b.n || a.ok - b.ok);
-  const by: typeof g.cur.by = Object.fromEntries(others.map((x, i) => [`~${i}`, x]));
+  const by: typeof g.cur.by = {};
+  for (const team of PVP_TEAMS) {
+    const rows = Object.entries(g.cur.by).filter(([seat, x]) => seat !== me && x.team === team).map(([, x]) => x);
+    const done = rows.filter((x) => x.n >= per).length;
+    const left = rows.reduce((a, x) => a + (x.n >= per ? 0 : x.n), 0);
+    let ok = rows.reduce((a, x) => a + x.ok, 0);
+    const fake: { team: PvpTeam; n: number; ok: number }[] = [...Array.from({ length: done }, () => ({ team, n: per, ok: 0 })), ...Array.from({ length: left }, () => ({ team, n: 1, ok: 0 }))];
+    // 答對數一題一題輪流攤到每一列（每列不超過自己的題數）
+    for (let k = 0; ok > 0 && fake.length; k++) {
+      const f = fake[k % fake.length];
+      if (f.ok < f.n) {
+        f.ok++;
+        ok--;
+      }
+      if (k > 100000) break;
+    }
+    fake.forEach((f, n) => (by[`~${team}${n}`] = f));
+  }
   if (g.cur.by[me]) by[me] = g.cur.by[me];
   return { ...g, cur: { ...g.cur, by } };
 }
@@ -372,7 +390,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
         team: team(a.team),
         kind: a.kind as PvpKind,
         w: integer(a.w, 1, 200),
-        ...(a.op === 'order' || a.op === 'surge' ? { op: a.op } : { ok: a.ok === true }),
+        ...(a.op === 'order' || a.op === 'surge' || a.op === 'team' ? { op: a.op } : { ok: a.ok === true }),
         ...(typeof a.q === 'string' && /^[\w-]{1,80}$/.test(a.q) ? { q: a.q } : {}),
         ...(PVP_ROLES.includes(a.role as PvpRole) ? { role: a.role as PvpRole } : {}),
         ...(a.ws !== undefined ? { ws: (() => { const w = record(a.ws); return { red: integer(w.red, 0, 200), blue: integer(w.blue, 0, 200) }; })() } : {}),

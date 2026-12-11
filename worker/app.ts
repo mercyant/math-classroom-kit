@@ -31,7 +31,7 @@ import { PRACTICE_GRACE_MS, practiceStatus, practiceTotal } from '../shared/prac
 import { PK_COUNTDOWN_MS, decide, quizLocked, quizOver } from '../shared/quiz';
 import { drawPaper, drawReview, drawUnit, instantFeedback, instantFor, isCorrect, levelPairs, makeBot, newMatch, paperFor, quizRecord, quizView, restoreQuiz, runBank, score, sheetResult, viewRun, type QuizStore } from './quiz';
 import { analysisContext, analysisTaken, answerRaid, newQuestion, questionFor, raidBank, raidCorrect, raidHasAnalysis, skipRaid, raidCsvRows, raidOver, raidState, raidView, restoreRaid, type RaidStore } from './raid';
-import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpView, restorePvp, type PvpStore } from './raid-pvp';
+import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpMoveAction, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpView, restorePvp, type PvpStore } from './raid-pvp';
 import { PVP_COUNTDOWN_MS, PVP_KIND_LEVEL, PVP_KINDS, PVP_LOCK_MS, PVP_LOCK_ULT_MS, PVP_SECONDS, PVP_TEAMS, pvpConfig, pvpMaxMs, pvpSurgeEarly, type PvpKind, type PvpTeam } from '../shared/raid-pvp';
 import { RAID_ALL_KINDS, RAID_COUNTDOWN_MS, RAID_ROLES, raidConfig, type RaidDifficulty, type RaidKind, type RaidRole } from '../shared/raid';
 import { answerDuel, duelBank, duelCsvRows, duelJoin, duelOver, duelState, duelTeams, duelView, problemView, restoreDuel, startProblem, type DuelStore } from './duel';
@@ -2128,7 +2128,9 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             const run = session.pvp;
             assert(run && !pvpOver(run, pvpState(run, s, Date.now())), '目前沒有進行中的紅藍魔王對決', 409);
             assert(body.team === 'red' || body.team === 'blue', '隊伍不正確');
-            pvpMove(run, integer(body.seat, 1, state.classes[session.classId]?.classroom.seats ?? 99), body.team as PvpTeam);
+            const seatNo = integer(body.seat, 1, state.classes[session.classId]?.classroom.seats ?? 99);
+            pvpMove(run, seatNo, body.team as PvpTeam);
+            pvpPlayOf(s, run).actions.push(pvpMoveAction(run, seatNo, body.team as PvpTeam, pvpElapsed(run, Date.now())));
             syncPvpRun(s);
             break;
           }
@@ -2308,7 +2310,11 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             } else {
               assert(body.team === 'red' || body.team === 'blue', '隊伍不正確');
               if (body.action === 'cross-pvp-captain-next') run.pvp.shift[body.team as PvpTeam] = (run.pvp.shift[body.team as PvpTeam] || 0) + 1;
-              else pvpMove(b, integer(body.seat, 1, state.classes[session.classId]?.classroom.seats ?? 99), body.team as PvpTeam);
+              else {
+                const seatNo = integer(body.seat, 1, state.classes[session.classId]?.classroom.seats ?? 99);
+                pvpMove(b, seatNo, body.team as PvpTeam);
+                crossPvpPlay(s, run).actions.push(pvpMoveAction(b, seatNo, body.team as PvpTeam, crossPvpElapsed(run, t)));
+              }
             }
             syncCrossRun(s);
             break;
@@ -2972,7 +2978,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             delete prev.cur;
             session.revision++;
             await store.write(state);
-            return json({ error: sg ? `突發事件開始了！這一題不算，請改做 ${CROSS_PVP_NAME[sg.kind]} 題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409);
+            return json({ error: sg ? `突發事件開始了！這一題不算，請改做 ${CROSS_PVP_NAME[sg.kind]} 題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409, { 'X-Classroom-Changed': '1' });
           }
         }
         const level = prev.cur?.level;
@@ -3104,13 +3110,15 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         assert(body.op === 'answer', '未知的操作');
         // 送出的是畫面上的那一題嗎（另一個分頁換過題、舊的送出晚到）：不是就不判分、不動題目
         if (body.q !== undefined) assert(seat.cur && seat.cur.id === body.q, '這一題已經換了，請看新的題目', 409);
+        // 出題憑證（同一題重抽時選項順序會重洗：題目 ID 一樣也要對得上這一次）
+        if (body.tok !== undefined) assert(seat.cur && seat.cur.at === body.tok, '這一題已經換了，請看新的題目', 409);
         // 事件開始前抽的別類題目、或上一次事件中抽的題目（事件已經結算）：不算，要重新選
         const stale = seat.cur && ((sg && seat.cur.kind !== sg.kind) || (seat.cur.sg !== undefined && seat.cur.sg !== sg?.i));
         if (stale) {
           delete seat.cur;
           session.revision++;
           await store.write(state);
-          return json({ error: sg ? `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409);
+          return json({ error: sg ? `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題` : '突發事件結束了，這一題不算，請重新選一招', revision: session.revision }, 409, { 'X-Classroom-Changed': '1' });
         }
         const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg);
         syncPvpRun(s);

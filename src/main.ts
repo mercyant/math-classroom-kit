@@ -2429,7 +2429,8 @@ function refreshPvp() {
   const key = pvpCardKey(p, user.seat!, now);
   const scroller = card.closest<HTMLElement>('.raid-scroll');
   if (card.dataset.pvpKey !== key) {
-    const newQuestion = (card.dataset.pvpKey || '').split('|')[3] !== key.split('|')[3];
+    // 第 5 欄是題目 ID（pvpCardKey：場次、階段、隊伍、角色、題目…）
+    const newQuestion = (card.dataset.pvpKey || '').split('|')[4] !== key.split('|')[4];
     card.dataset.pvpKey = key;
     // 隊長署名輸入框正在打字：不重畫（打的字會不見）
     if (document.activeElement?.id === 'pvp-sign-input') {
@@ -3368,7 +3369,10 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       if (n.raid && view.raid && n.raid.run.id === view.raid.run.id && user.role === 'student' && n.session.revision <= raidRevisionOf(n.raid.run.id)) n.raid.mine = view.raid.mine;
       // 紅藍魔王對決：比操作回應舊的推送（revision 較小），學生端的題目、鎖住時間以本機為準；
       // 同一個 revision 以伺服器為準（突發事件結算這類照時間變的狀態不會加 revision）
-      if (n.pvp && view.pvp && n.pvp.run.id === view.pvp.run.id && user.role === 'student' && n.session.revision < pvpRevisionOf(n.pvp.run.id)) n.pvp.mine = view.pvp.mine;
+      if (n.pvp && view.pvp && n.pvp.run.id === view.pvp.run.id && user.role === 'student' && n.session.revision < pvpRevisionOf(n.pvp.run.id)) {
+        n.pvp.mine = view.pvp.mine;
+        n.pvp.run.sign = view.pvp.run.sign;
+      }
       // 步驟格鬥：學生端的題目以本機為準（作答回應比推送新）
       if (n.duel && view.duel && n.duel.run.id === view.duel.run.id && user.role === 'student' && n.session.revision <= duelRevision) n.duel.mine = view.duel.mine;
       // 十字交乘對戰：比作答回應舊的推送，學生端的題目、分數以本機為準

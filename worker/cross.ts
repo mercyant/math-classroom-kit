@@ -357,6 +357,7 @@ export function itemView(seat: CrossSeat): CrossLiveItem | undefined {
     leadLocked: it.leadLocked,
     cards: cur.cards.map((c) => ({ ...c })),
     ...(cur.kOptions ? { kOptions: [...cur.kOptions] } : {}),
+    ...(cur.sg !== undefined ? { sg: cur.sg } : {}),
   };
 }
 

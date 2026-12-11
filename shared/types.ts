@@ -429,7 +429,8 @@ export interface PvpView {
     role?: PvpRole;
     roleAt?: number;
     captain: boolean;
-    question?: { kind: PvpKind; id: string; topic: string; stem: string; figure?: string; options: string[] };
+    /** tok：這一次出題的憑證（作答時帶回，對不上就不判分）；sg：在第幾次突發事件中抽的（事件結算後這題不算）。 */
+    question?: { kind: PvpKind; id: string; topic: string; stem: string; figure?: string; options: string[]; tok?: number; sg?: number };
     lockUntil?: number;
   };
   /** 結束後：老師拿到全班，學生只拿到自己的。 */
@@ -956,6 +957,8 @@ export interface CrossRun {
 /** 學生的一題：原式、卡片（正解＋干擾卡，順序打亂）、左欄是否固定、L3 公因數選項。不含答案。 */
 export interface CrossLiveItem {
   id: string;
+  /** 紅藍對決：在第幾次突發事件中拿的（事件結算後這題不算）。 */
+  sg?: number;
   level: CrossLevel;
   poly: Trinomial;
   leadLocked: boolean;

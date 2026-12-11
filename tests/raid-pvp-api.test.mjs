@@ -288,15 +288,21 @@ test('突發事件（Codex 審核）：學生看不到別人的事件明細；�
   // 1 號抽加分題；舊分頁送出別的題 id：不判分
   const q3 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
   assert.equal((await pvp('seat1', { op: 'answer', choice: 0, q: 'not-this-one' })).status, 409);
+  assert.equal(typeof q3.tok, 'number');
+  assert.equal(typeof q3.sg, 'number', 'drawn during an event');
+  assert.equal((await pvp('seat1', { op: 'answer', choice: 0, q: q3.id, tok: q3.tok - 1 })).status, 409, 'same id, older draw');
   // 其他人做完 → 事件結算
   for (const w of ['seat2', 'seat3', 'seat4']) await two(w);
   const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
   assert.equal(tv.state.surge.cur, null);
   const n0 = f.data.sessions[s.id].pvpPlay[run.id].actions.length;
   // 1 號的加分題在事件結束後才送出：不算普攻，要重新選
-  const late = await pvp('seat1', { op: 'answer', choice: right(q3), q: q3.id });
+  const late = await pvp('seat1', { op: 'answer', choice: right(q3), q: q3.id, tok: q3.tok });
   assert.equal(late.status, 409);
   assert.equal(f.data.sessions[s.id].pvpPlay[run.id].actions.length, n0, 'no attack recorded');
+  // 老師換隊記一筆 team 動作（隊長活躍度不算它）
+  await ctl({ action: 'pvp-team', seat: 2, team: run.teams['2'] === 'red' ? 'blue' : 'red' });
+  assert.equal(f.data.sessions[s.id].pvpPlay[run.id].actions.at(-1).op, 'team');
   assert.equal((await f.call('/api/student/session', 'GET', null, 'seat1')).body.pvp.mine.question, undefined);
   // 結束：只做事件題的人也有個人結算
   await ctl({ action: 'pvp-end' });

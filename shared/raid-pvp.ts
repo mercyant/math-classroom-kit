@@ -215,14 +215,14 @@ export interface PvpAction {
   ok?: boolean;
   w: number;
   role?: PvpRole;
-  /** order＝隊長號令；surge＝老師提早發動下一次突發事件（seat 0）。 */
-  op?: 'order' | 'surge';
+  /** order＝隊長號令；surge＝老師提早發動下一次突發事件（seat 0）；team＝老師把 seat 換到 team（2026-12-11 之後才記）。 */
+  op?: 'order' | 'surge' | 'team';
   /** 題目 ID（學習紀錄用）。 */
   q?: string;
-  /** 送出當下兩隊的人數（突發事件的 80% 門檻用；2026-12-11 以前的動作沒有）。 */
+  /** 當下兩隊的人數（突發事件的 80% 門檻用；突發事件中的作答與換隊才有）。 */
   ws?: Record<PvpTeam, number>;
 }
-/** 血量、計量固定精度（避免浮點殘值：應歸零時剩 1e-12 不判勝）。 */
+/** 血量固定精度（避免浮點殘值：應歸零時剩 1e-12 不判勝）。大招計量不取整（逐筆取整會停在 99.998% 發不出大招）。 */
 const fix = (x: number) => Math.round(x * 1000) / 1000;
 export type PvpEventKind =
   | 'atk' // 普攻打到血（n＝傷害；cut＝削掉對方大招幾 %）
@@ -487,7 +487,7 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
       me.shield += bonus;
       me.bank.push({ seat: 0, ms: bonus });
     } else {
-      me.ult = fix(me.ult + bonus);
+      me.ult += bonus;
       if (me.ult >= 100 && me.ultAt === null) warn(c, s, win, at);
     }
   }
@@ -498,10 +498,11 @@ function surgeAnswer(c: PvpConfig, s: PvpState, a: PvpAction) {
   const cur = s.surge!.cur!;
   if (a.kind !== cur.kind) return;
   const key = String(a.seat);
-  // 兩隊人數：送出時帶的兩隊人數（中途有人加入時，還沒作答的那一隊也跟著更新）
-  if (a.ws) for (const t of PVP_TEAMS) cur.w[t] = Math.max(cur.w[t], a.ws[t] || 0);
-  // 這次事件的題算在第一次作答時的隊伍（事件中被老師換隊：已經答的題不轉移，之後的也照算原隊）
+  // 兩隊人數：送出時帶的兩隊人數（中途有人加入時，另一隊的作答也會更新人數）
+  if (a.ws) for (const t of PVP_TEAMS) cur.w[t] = Math.max(1, a.ws[t] || 0);
+  // 事件題跟著現在的隊伍算（老師在事件中換隊時記一筆 team 動作，題數、答對數一起搬；人數分母同一份）
   const mine = (cur.by[key] ||= { team: a.team, n: 0, ok: 0 });
+  mine.team = a.team;
   if (mine.n >= c.surge!.per) {
     if (a.ok) mine.bonus = (mine.bonus || 0) + 1;
     if (surgeAllDone(c, cur)) endSurge(c, s, a.t);
@@ -675,7 +676,7 @@ function landUlt(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
 }
 function warn(c: PvpConfig, s: PvpState, team: PvpTeam, at: number) {
   const me = s.side[team];
-  me.ult = Math.max(0, fix(me.ult - 100));
+  me.ult = Math.max(0, me.ult - 100);
   const people = new Set(me.recent.filter((r) => r.kind === 'ultimate' && r.t > at - c.comboMs).map((r) => r.seat)).size;
   // 合擊人數依隊伍大小換算（大隊不會因為人多就容易 2 倍）
   me.ultX = pvpCombo(Math.round(people * pvpScale(c, me.w)));
@@ -743,6 +744,17 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     if (at !== null) s.surge!.next = at;
     return s;
   }
+  if (a.op === 'team') {
+    // 老師換隊：事件中才有作用（這個人的事件題跟著搬、兩隊人數更新）
+    const cur = s.surge?.cur;
+    if (cur) {
+      if (a.ws) for (const t of PVP_TEAMS) cur.w[t] = Math.max(1, a.ws[t] || 0);
+      const mine = cur.by[String(a.seat)];
+      if (mine) mine.team = a.team;
+      if (surgeAllDone(c, cur)) endSurge(c, s, a.t);
+    }
+    return s;
+  }
   if (s.surge?.cur) {
     // 突發事件中：一般戰鬥暫停（號令不算），只算這一類的作答
     if (!a.op) surgeAnswer(c, s, a);
@@ -769,7 +781,7 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
   if (!a.ok) {
     x.streak = 0;
     // 答錯：對方的大招計量 +3%（人數換算）
-    foe.ult = Math.min(PVP_ULT_CAP, fix(foe.ult + c.wrongGauge * k));
+    foe.ult = Math.min(PVP_ULT_CAP, foe.ult + c.wrongGauge * k);
     push(s, { t: a.t, k: 'wrong', team: a.team, seat: a.seat, kind: a.kind });
     if (foe.ult >= 100 && foe.ultAt === null) warn(c, s, other(a.team), a.t);
     return s;
@@ -832,8 +844,8 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     // 背水一戰：血量低於 low%（一半），大招計量 ×(1＋lowGauge%)
     const low = me.hp < (c.hp * c.low) / 100 ? 1 + c.lowGauge / 100 : 1;
     const add = (c.gauge * eff * low + (passive ? c.passive.ultimate : 0)) * k * c.lenK;
-    const gained = fix(Math.min(PVP_ULT_CAP, me.ult + add) - me.ult);
-    me.ult = fix(me.ult + gained);
+    const gained = Math.min(PVP_ULT_CAP, me.ult + add) - me.ult;
+    me.ult += gained;
     x.gauge += gained;
     me.ultBy.push(a.seat);
     push(s, { t: a.t, k: 'charge', team: a.team, seat: a.seat, n: Math.round(me.ult), ...tag });

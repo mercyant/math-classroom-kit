@@ -88,12 +88,13 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
       if (!q) return;
       const choice = Number(el.dataset.choice);
       // 先顯示再同步：送出前就把選的標成已選、整排鎖住
-      Object.assign(req, { q: q.id, choice });
+      Object.assign(req, { q: q.id, tok: q.tok, choice });
       D.refresh();
-      const r = await D.api<PvpAnswerResult & { revision?: number }>(path, 'POST', { runId: run, op: 'answer', choice, q: q.id });
+      const r = await D.api<PvpAnswerResult & { revision?: number }>(path, 'POST', { runId: run, op: 'answer', choice, q: q.id, tok: q.tok });
       if (!live()) return;
       if (typeof r.revision === 'number') notePvpRevision(run, r.revision);
       pvpLocal.flash = pvpFlashHtml(r, q.options);
+      pvpLocal.flashRun = run;
       if (r.correct) D.playCorrect();
       const m = mine();
       if (m.question?.id === q.id) delete m.question;
@@ -101,8 +102,11 @@ export async function pvpAct(act: string, el: { dataset: DOMStringMap }) {
     }
   } catch (e) {
     if (live()) D.toast(e instanceof Error ? e.message : '送出失敗，請再試一次', true);
-    // 被擋下（例如突發事件開始了、題目不算）：拿掉畫面上的題目，以伺服器為準
-    if (live() && act === 'pvp-answer') delete mine().question;
+    // 被擋下（例如突發事件開始了、題目不算）：畫面上還是送出的那一題才拿掉（已經換成較新的題就不動），以伺服器為準
+    if (live() && act === 'pvp-answer') {
+      const m = mine();
+      if (m.question && m.question.id === req.q && m.question.tok === req.tok) delete m.question;
+    }
     D.resync();
   } finally {
     if (pvpLocal.sending === req) pvpLocal.sending = null;

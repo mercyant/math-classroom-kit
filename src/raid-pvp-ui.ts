@@ -382,9 +382,12 @@ export function pvpPanelKey(v: PvpView | undefined, now: number) {
 /* ───────── 學生：作答卡 ───────── */
 export interface PvpLocal {
   flash: string;
-  sending: { run: string; route: number; q?: string; choice?: number } | null;
+  /** flash 是哪一場的（換場後不顯示上一場的作答回饋）。 */
+  flashRun?: string;
+  sending: { run: string; route: number; q?: string; tok?: number; choice?: number } | null;
 }
 export const pvpLocal: PvpLocal = { flash: '', sending: null };
+const flashOf = (v: PvpView) => (pvpLocal.flashRun === undefined || pvpLocal.flashRun === v.run.id ? pvpLocal.flash : '');
 export function pvpBusy(v: PvpView) {
   const p = pvpLocal.sending;
   return !!p && p.run === v.run.id && p.route === H.route();
@@ -428,12 +431,17 @@ export function pvpMiniHtml(l: PvpLive, team: PvpTeam, now: number): string {
   });
   return `<div class="pvp-mini-bars"><div class="pvp-bar hp small t-${team}"><i style="width:${pct(me.hp, c.hp)}"></i><span>我方 ${pvpHpPct(c, s, team)}%</span></div><div class="pvp-bar hp small t-${pvpOther(team)}"><i style="width:${pct(foe.hp, c.hp)}"></i><span>敵方 ${pvpHpPct(c, s, pvpOther(team))}%</span></div></div><div class="pvp-mini-info"><span>🛡 ${Math.round(me.shield / 1000)} 秒</span><span>💥 ${Math.round(Math.min(me.ult, 100))}%</span><span>敵大招 ${foe.ultAt !== null ? '⚠' : `${Math.round(Math.min(foe.ult, 100))}%`}</span><span>⏱ ${s.surge?.cur ? '暫停' : mmss(pvpLeft(l, s))}</span></div><div class="pvp-mini-alert">${lines.join('')}</div>`;
 }
+/** 畫面上的題目：上一次突發事件中抽的（事件已經結算，送出也不算）就當作沒有，直接回到選招。 */
+function liveQuestion(v: PvpView, s: { surge?: { done: { i: number }[] } | null }) {
+  const q = v.mine?.question;
+  return q && (q.sg === undefined || !s.surge?.done.some((d) => d.i === q.sg)) ? q : undefined;
+}
 /** 作答卡的主體會變的時候才重畫。 */
 export function pvpCardKey(v: PvpView, seat: number, now: number) {
   const l = pvpLiveOf(v);
   const s = pvpNow(l, now),
     phase = pvpPhase(l, s, now);
-  const m = v.mine;
+  const m = v.mine && { ...v.mine, question: liveQuestion(v, s) };
   const lock = m?.lockUntil && m.lockUntil > now ? 'lock' : '';
   const team = m?.team;
   const choosing = !!team && !m?.question && !lock && phase === 'on';
@@ -446,13 +454,13 @@ export function pvpCardKey(v: PvpView, seat: number, now: number) {
   // 做完 2 題（加分題畫面）：兩隊的完成人數與答對率一變就重畫
   const prog = cur && !m?.question && myLeft(v, s, seat) === 0 ? JSON.stringify([pvpSurgeProgress(v.run.config, cur), cur.by[String(seat)]?.bonus || 0]) : '';
   const surge = cur ? `${cur.i}:${myLeft(v, s, seat)}${prog}` : '';
-  return [v.run.id, phase, team || '', m?.role || '', m?.question?.id || '', lock, pvpLocal.flash, v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
+  return [v.run.id, phase, team || '', m?.role || '', m?.question?.id || '', lock, flashOf(v), v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
 }
 export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   const l = pvpLiveOf(v);
   const s = pvpNow(l, now),
     phase = pvpPhase(l, s, now);
-  const m = v.mine;
+  const m = v.mine && { ...v.mine, question: liveQuestion(v, s) };
   if (!m) return `<section class="pvp-card" data-testid="pvp-card"><h2>⚔ 紅藍魔王對決</h2><p class="muted">選好角色就會分到隊伍。</p>${rolePicker(v, 'red')}</section>`;
   const team = m.team;
   const head = `<header class="pvp-card-head t-${team}"><span class="pvp-team-tag">${PVP_TEAM_NAME[team]}</span>${m.role ? `${pvpRoleSvg(team, m.role, 'tiny')}<b>${PVP_ROLE_NAME[team][m.role]}</b>` : ''}${m.captain && phase === 'on' ? '<span class="pvp-cap" data-testid="pvp-captain-badge">👑 隊長</span>' : ''}</header>`;
@@ -468,7 +476,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   } else if (phase === 'pre') {
     body = `<div class="pvp-wait">${pvpRoleSvg(team, m.role, 'big')}<p>你是${PVP_TEAM_NAME[team]}的<b>${PVP_ROLE_NAME[team][m.role]}</b>，<span data-pk-start="${v.run.startedAt}">${Math.max(0, Math.ceil((v.run.startedAt - now) / 1000))}</span> 秒後開戰！</p><p class="muted small-text">被動：${PVP_ROLE_TIP[m.role]}</p></div>${rolePicker(v, team, true)}`;
   } else if (m.lockUntil && m.lockUntil > now) {
-    body = `${pvpLocal.flash}<div class="pvp-lock" data-testid="pvp-lock">✗ 答錯了，<b data-lock-until="${m.lockUntil}">${Math.ceil((m.lockUntil - now) / 1000)}</b> 秒後再出招。看懂解析，下一題再拚！</div>`;
+    body = `${flashOf(v)}<div class="pvp-lock" data-testid="pvp-lock">✗ 答錯了，<b data-lock-until="${m.lockUntil}">${Math.ceil((m.lockUntil - now) / 1000)}</b> 秒後再出招。看懂解析，下一題再拚！</div>`;
   } else if (m.question) {
     const q = m.question;
     body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? `<span class="pvp-surge-tag">${myLeft(v, s, seat) ? `突發事件・還有 ${myLeft(v, s, seat)} 題` : '加分題・答對只加你的星星 ✨'}</span>` : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
@@ -478,9 +486,9 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
       })
       .join('')}</div>`;
   } else if (cur && myLeft(v, s, seat) === 0) {
-    body = `${pvpLocal.flash}${pvpSurgeBonusHtml(v.run.config, cur, team, seat)}<h3 class="pvp-h">加分題</h3>${movesHtml(v, l, s, team, m.role, 'pvp-draw', true)}`;
+    body = `${flashOf(v)}${pvpSurgeBonusHtml(v.run.config, cur, team, seat)}<h3 class="pvp-h">加分題</h3>${movesHtml(v, l, s, team, m.role, 'pvp-draw', true)}`;
   } else {
-    body = `${pvpLocal.flash}${cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做${levelOf(l, cur.kind)}題，你還有 <b>${myLeft(v, s, seat)}</b> 題</div>` : ''}<h3 class="pvp-h">選下一招</h3>${movesHtml(v, l, s, team, m.role)}${cur ? '' : rolePicker(v, team, true)}`;
+    body = `${flashOf(v)}${cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做${levelOf(l, cur.kind)}題，你還有 <b>${myLeft(v, s, seat)}</b> 題</div>` : ''}<h3 class="pvp-h">選下一招</h3>${movesHtml(v, l, s, team, m.role)}${cur ? '' : rolePicker(v, team, true)}`;
   }
   const captain = m.captain && phase === 'on' ? captainHtml(v, s, team) : '';
   return `<section class="pvp-card t-${team} ${cur ? 'surge' : ''}" data-testid="pvp-card">${head}${mini}<div class="pvp-body">${body}</div>${captain}</section>`;

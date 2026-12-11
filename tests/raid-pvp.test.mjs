@@ -506,16 +506,30 @@ test('突發事件（Codex 審核）：中途加入的人數由送出時的兩�
   assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).need, { red: 5, blue: 4 });
 });
 
-test('突發事件（Codex 審核）：事件中被換隊，已經答的題算在原隊、不轉移', () => {
+test('突發事件（Codex 複審）：事件中老師換隊記一筆 team 動作，事件題跟著搬、兩隊人數同一份；全員做完照樣結算', () => {
   const c = S(3);
   const at = P.pvpSurgePlan(c, 0);
-  const acts = [ans(1000, 1, 'red', 'shield', true, 3), ans(1000, 21, 'blue', 'shield', true, 3), ans(at + 100, 1, 'red', 'attack', true, 3), ans(at + 200, 1, 'blue', 'attack', true, 3)];
-  const s = P.pvpReplay(c, acts, at + 1000);
-  assert.equal(s.surge.cur.by['1'].team, 'red');
-  assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).done, { red: 1, blue: 0 });
+  const w55 = { red: 5, blue: 5 },
+    w37 = { red: 3, blue: 7 };
+  const acts = [ans(1000, 1, 'red', 'shield', true, 5), ans(1000, 21, 'blue', 'shield', true, 5)];
+  // 紅 1–5、藍 21–25 各答 1 題
+  for (let i = 0; i < 5; i++) acts.push(ans(at + 100 + i, i + 1, 'red', 'attack', true, 5, { ws: w55 }), ans(at + 110 + i, i + 21, 'blue', 'attack', true, 5, { ws: w55 }));
+  // 老師把紅隊 1、2 號換到藍隊
+  acts.push({ t: at + 500, seat: 1, team: 'blue', kind: 'attack', op: 'team', w: 6, ws: { red: 4, blue: 6 } }, { t: at + 501, seat: 2, team: 'blue', kind: 'attack', op: 'team', w: 7, ws: w37 });
+  let s = P.pvpReplay(c, acts, at + 600);
+  assert.equal(s.surge.cur.by['1'].team, 'blue');
+  assert.deepEqual(s.surge.cur.w, { red: 3, blue: 7 });
+  // 10 人各答第 2 題（照現在的隊伍）
+  for (let i = 0; i < 5; i++) acts.push(ans(at + 1000 + i, i + 1, i < 2 ? 'blue' : 'red', 'attack', true, 5, { ws: w37 }), ans(at + 1010 + i, i + 21, 'blue', 'attack', true, 5, { ws: w37 }));
+  s = P.pvpReplay(c, acts, at + 2000);
+  assert.equal(s.surge.cur, null, '全員做完：立刻結算，不會等到逾時');
+  assert.equal(s.surge.done[0].end, at + 1014);
+  // 不在事件中的換隊不影響戰況
+  const calm = [ans(1000, 1, 'red', 'attack', true, 5), { t: 2000, seat: 1, team: 'blue', kind: 'attack', op: 'team', w: 6, ws: { red: 4, blue: 6 } }];
+  assert.deepEqual(P.pvpReplay(c, calm, 3000).side, P.pvpReplay(c, calm.slice(0, 1), 3000).side);
 });
 
-test('血量、計量固定精度：數學上恰好歸零就判勝（不會剩 1e-12）', () => {
+test('血量固定精度：數學上恰好歸零就判勝（不會剩 1e-12）', () => {
   const c = C({ hp: 1000 });
   // 直接驗 hurt 的精度：50×17.3＋6×22.5＝1000
   let x = 1000;
@@ -533,6 +547,5 @@ test('血量、計量固定精度：數學上恰好歸零就判勝（不會剩 1
   const s = P.pvpReplay(c, acts, 200_000);
   for (const t of ['red', 'blue']) {
     assert.equal(s.side[t].hp, fix(s.side[t].hp));
-    assert.equal(s.side[t].ult, fix(s.side[t].ult));
   }
 });

@@ -522,7 +522,9 @@ export function maybeSettle(v: SessionView | null, teacher: boolean) {
   if (!v || !cv || cv.run.endedAt || cv.run.pausedAt || !cv.run.deadline) return;
   const now = H.serverTime();
   const delay = teacher ? 300 : 800 + settleJitter;
-  if (now < cv.run.deadline + delay) return;
+  // 紅藍對決：大螢幕已經算出勝負（例如大招落下打倒城堡）就請伺服器結算，不等到時限（學生端靠伺服器 alarm）
+  const decided = teacher && !!cv.pvp && !!pvpNow(pvpLiveOf(cv.pvp), now).result;
+  if (now < cv.run.deadline + delay && !decided) return;
   if (crossLocal.settle.run === cv.run.id && Date.now() - crossLocal.settle.at < 3000) return;
   crossLocal.settle = { run: cv.run.id, at: Date.now() };
   void H.api(`/sessions/${v.session.id}/cross`, 'POST', { runId: cv.run.id, op: 'settle' })
@@ -669,7 +671,8 @@ export async function fetchNext(auto = false, kind?: PvpKind) {
     ensureScope(now);
     if (gen !== crossLocal.gen || now?.session.id !== session || now.cross?.run.id !== run) return;
     const mine = now.cross.mine || blankMine(cv.run.level);
-    if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id)) {
+    const ended = r.item.sg !== undefined && !!now.cross.pvp?.state.surge?.done.some((d) => d.i === r.item.sg);
+    if (r.revision >= crossLocal.revision && !crossLocal.done.has(r.item.id) && !ended) {
       crossLocal.revision = r.revision;
       now.cross.mine = { ...mine, item: r.item, ...(r.team ? { team: r.team } : {}) };
     }
@@ -769,6 +772,9 @@ export function mergeCrossPush(next: SessionView, prev: SessionView | null) {
     else delete next.cross.mine.item;
   }
   if (next.cross.mine?.item && crossLocal.done.has(next.cross.mine.item.id)) delete next.cross.mine.item;
+  // 紅藍對決：上一次突發事件中拿的題（事件已經結算）不留，回到選招
+  const it = next.cross.mine?.item;
+  if (it?.sg !== undefined && next.cross.pvp?.state.surge?.done.some((d) => d.i === it.sg)) delete next.cross.mine!.item;
 }
 /** 換一場、換課、換頁（或收起）：清掉上一個範圍的本機狀態；世代加一，舊請求的回應一律丟掉。 */
 export function resetCrossLocal(scope = '') {
