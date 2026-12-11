@@ -7,7 +7,7 @@
 //   B 固定三類平均 vs 隨對方調派 → 調派方 65～70%
 //   C 只做普攻 vs 調派 → 只做普攻 < 20%
 //   D 答對率高 10 個百分點（兩隊都調派）→ 約 65%
-import { PVP_KINDS, pvpFormation, pvpUltBlock, pvpAct, pvpAdvance, pvpConfig, pvpFatigue, pvpOrderLive, pvpOrderReady, pvpStart, type PvpConfig, type PvpKind, type PvpRole, type PvpState, type PvpTeam, PVP_TUNE } from '../shared/raid-pvp.ts';
+import { PVP_KINDS, pvpFormation, pvpUltBlock, pvpAct, pvpAdvance, pvpConfig, pvpFatigue, pvpOrderLive, pvpOrderReady, pvpStart, pvpMaxMs, type PvpConfig, type PvpKind, type PvpRole, type PvpState, type PvpTeam, PVP_TUNE } from '../shared/raid-pvp.ts';
 
 const SEEDS = (process.env.SEEDS || '1,2,3').split(',').map(Number);
 const RUNS = Number(process.env.RUNS || 1000);
@@ -113,9 +113,9 @@ function captainOrder(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): PvpK
 }
 
 function game(seconds: number, specs: Record<PvpTeam, TeamSpec>) {
-  const c = pvpConfig(seconds, TUNE);
+  const c = pvpConfig(seconds, TUNE, Math.floor(Math.random() * 1e9));
   const s = pvpStart(c);
-  const limit = seconds * 1000;
+  const limit = pvpMaxMs(c);
   const people: Person[] = [];
   const size: Record<PvpTeam, number> = { red: SIZE[0], blue: SIZE[1] };
   let seat = 1;
@@ -156,10 +156,21 @@ function game(seconds: number, specs: Record<PvpTeam, TeamSpec>) {
       nextOrder += 5000;
       continue;
     }
+    // 突發事件：全員只做那一類，做完 2 題就等事件結束
+    pvpAdvance(c, s, p.at);
+    if (s.result) break;
+    const cur = s.surge?.cur;
+    if (cur) {
+      if ((cur.by[String(p.seat)]?.n || 0) >= (c.surge?.per ?? 2)) {
+        p.at = cur.end + 500 + Math.random() * 3000;
+        continue;
+      }
+      p.kind = cur.kind;
+    }
     const acc = Math.min(0.98, ACC[p.level][p.kind] + specs[p.team].plus);
     const ok = Math.random() < acc;
     pvpAct(c, s, { t: p.at, seat: p.seat, team: p.team, kind: p.kind, ok, w: size[p.team], role: ROLE[p.fixed ?? (p.level === 'weak' ? 'attack' : p.level === 'mid' ? 'shield' : 'ultimate')] });
-    plan(p, p.at + (ok ? 1500 : p.kind === 'ultimate' ? 3000 : 5000));
+    plan(p, p.at + (cur ? (ok ? 1500 : (c.surge?.lock ?? 2000)) : ok ? 1500 : p.kind === 'ultimate' ? 3000 : 5000));
   }
   pvpAdvance(c, s, limit);
   return { s, c };
@@ -173,7 +184,7 @@ const SCEN0: { name: string; goal: string; specs: Record<PvpTeam, TeamSpec>; win
 ];
 const SCEN = process.env.MIX ? [{ name: `E 固定平均 vs 固定 ${MIX.join('/')}`, goal: '-', specs: { red: { strategy: (process.env.RED || 'balanced') as Strategy, plus: 0 }, blue: { strategy: 'mix' as Strategy, plus: 0 } }, win: 'blue' as PvpTeam }] : SCEN0;
 console.log(`種子 ${SEEDS.join(',')}，每種子 ${RUNS} 場，隊伍人數 ${SIZE.join(' vs ')}${process.env.TUNE ? `，TUNE ${process.env.TUNE}` : ''}`);
-console.log('時間 | 情境 | 目標 | 場數 | 看的那隊勝率 | 平手 | 換過領先 | 打倒結束 | 平均結束 | 大招／場 | 每發大招平均（% 血） | 擋下普攻比例');
+console.log('時間 | 情境 | 目標 | 場數 | 看的那隊勝率 | 平手 | 換過領先 | 打倒結束 | 平均結束（對戰時間） | 大招／場 | 每發大招平均（% 血） | 擋下普攻比例 | 突發事件／場 | 每次平均補血（% 血） | 事件平手 | 含事件的實際長度');
 for (const seconds of SECS) {
   for (const sc of SCEN) {
     let wins = 0,
@@ -185,6 +196,10 @@ for (const seconds of SECS) {
       ultDmg = 0,
       blocks = 0,
       atks = 0,
+      surges = 0,
+      heal = 0,
+      ties = 0,
+      wall = 0,
       n = 0;
     for (const k of SEEDS) {
       seed(k * 7919 + seconds);
@@ -194,18 +209,24 @@ for (const seconds of SECS) {
         if (s.result === sc.win) wins++;
         if (s.result === 'draw') draws++;
         if (s.leadSwaps > 0) swaps++;
-        if (s.endAt! < seconds * 1000) ko++;
-        endT += s.endAt ?? seconds * 1000;
+        if (s.tally['red:win'] || s.tally['blue:win']) ko++;
+        endT += (s.endAt ?? seconds * 1000) - (s.surge?.paused || 0);
         const u = (s.tally['red:ult'] || 0) + (s.tally['blue:ult'] || 0);
         ults += u;
         ultDmg += ((s.tally['red:ult:n'] || 0) + (s.tally['blue:ult:n'] || 0)) / c.hp;
         blocks += (s.tally['red:block'] || 0) + (s.tally['blue:block'] || 0);
         atks += (s.tally['red:atk'] || 0) + (s.tally['blue:atk'] || 0);
+        wall += s.endAt ?? seconds * 1000;
+        for (const d of s.surge?.done || []) {
+          surges++;
+          heal += (d.heal.red + d.heal.blue) / 2 / c.hp;
+          if (!d.win) ties++;
+        }
       }
     }
     const pct = (x: number) => `${Math.round((x / n) * 100)}%`;
     console.log(
-      [`${seconds / 60}分`, sc.name, sc.goal, n, pct(wins), pct(draws), pct(swaps), pct(ko), `${(endT / n / 60000).toFixed(1)}分`, (ults / n).toFixed(1), `${((ultDmg / Math.max(1, ults)) * 100).toFixed(1)}%`, `${Math.round((blocks / Math.max(1, blocks + atks)) * 100)}%`].join(' | '),
+      [`${seconds / 60}分`, sc.name, sc.goal, n, pct(wins), pct(draws), pct(swaps), pct(ko), `${(endT / n / 60000).toFixed(1)}分`, (ults / n).toFixed(1), `${((ultDmg / Math.max(1, ults)) * 100).toFixed(1)}%`, `${Math.round((blocks / Math.max(1, blocks + atks)) * 100)}%`, (surges / n).toFixed(2), `${((heal / Math.max(1, surges)) * 100).toFixed(1)}%`, `${Math.round((ties / Math.max(1, surges)) * 100)}%`, `${(wall / n / 60000).toFixed(1)}分`].join(' | '),
     );
   }
 }

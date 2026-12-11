@@ -213,3 +213,44 @@ test('遊戲區：魔王戰卡選「紅藍對決」開戰；同一場還在打�
   assert(coop.busy.includes('紅藍魔王對決'));
   assert.equal((await f.call('/api/games/raid', 'POST', { lessonId: 'g8-2-2d', classId: 'demo-class', mode: 'duel', dryRun: true })).status, 400);
 });
+
+test('突發事件：老師提早發動（10 秒預告）；事件中只能抽這一類、每人 2 題、答錯鎖 2 秒、不能下號令；之前抽的別類題目不算', async () => {
+  const { f, s, ctl, right } = await setup([1, 2]);
+  await ctl({ action: 'pvp-start', seconds: 480 });
+  const run = (await f.call(`/api/sessions/${s.id}`)).body.pvp.run;
+  assert(run.config.surge && Number.isInteger(run.config.seed), 'new runs carry the surge rules and a seed');
+  const pvp = (who, body) => f.call(`/api/sessions/${s.id}/pvp`, 'POST', { runId: run.id, ...body }, who);
+  assert.equal((await ctl({ action: 'pvp-surge' })).status, 409, 'not before the battle starts');
+  go(f, s);
+  await pvp('seat1', { op: 'role', role: 'archer' });
+  await pvp('seat2', { op: 'role', role: 'guard' });
+  assert.equal((await ctl({ action: 'pvp-surge' })).status, 200);
+  assert.equal((await ctl({ action: 'pvp-surge' })).status, 409, 'already announced');
+  // 預告中 1 號先抽了護盾題
+  const early = (await pvp('seat1', { op: 'draw', kind: 'shield' })).body.question;
+  assert.equal(early.kind, 'shield');
+  // 10 秒後事件開始
+  f.data.sessions[s.id].session.pvp.startedAt -= 11_000;
+  const tv = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.equal(tv.state.surge.cur.kind, 'attack');
+  assert.equal((await pvp('seat1', { op: 'answer', choice: 0 })).status, 409, 'question drawn before the event does not count');
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 409, 'only the event kind');
+  assert.equal((await pvp('seat1', { op: 'order', kind: 'attack' })).status, 409, 'no orders during the event');
+  const q1 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
+  const bad = (await pvp('seat1', { op: 'answer', choice: (right(q1) + 1) % q1.options.length })).body;
+  assert.equal(bad.correct, false);
+  assert(bad.lockUntil <= Date.now() + 2100, 'event lock is 2 seconds');
+  f.data.sessions[s.id].pvpPlay[run.id].seats['1'].lockUntil = 0;
+  const q2 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
+  await pvp('seat1', { op: 'answer', choice: right(q2) });
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).status, 409, 'two questions per person');
+  // 2 號做完：全員做完 → 立刻結算、恢復戰鬥
+  for (let i = 0; i < 2; i++) {
+    const q = (await pvp('seat2', { op: 'draw', kind: 'attack' })).body.question;
+    await pvp('seat2', { op: 'answer', choice: right(q) });
+  }
+  const after = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
+  assert.equal(after.state.surge.cur, null);
+  assert.equal(after.state.surge.done.length, 1);
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 200, 'battle resumes');
+});

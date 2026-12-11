@@ -12,6 +12,7 @@ import {
   PVP_TEAMS,
   pvpCaptain,
   pvpCaptainNext,
+  pvpMaxMs,
   pvpOrderReady,
   pvpRanks,
   pvpReplay,
@@ -175,7 +176,7 @@ export function pvpQuestion(bank: RaidBank, seat: PvpSeat) {
   return { kind: kind as PvpKind, id, topic, stem, ...(figure ? { figure } : {}), options };
 }
 /** 作答：判斷對錯，記下動作；答錯鎖 5 秒（應用題 3 秒）。 */
-export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number) {
+export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: number, choice: number, now: number, surge = false) {
   const play = pvpPlayOf(store, run);
   const seat = (play.seats[String(seatNo)] ||= { used: {} });
   const cur = seat.cur;
@@ -188,7 +189,8 @@ export function pvpAnswer(bank: RaidBank, run: PvpRun, store: PvpStore, seatNo: 
   const t = Math.max(0, pvpElapsed(run, now));
   play.actions.push({ t, seat: seatNo, team, kind: cur.kind, ok, w: pvpSize(run)[team], q: cur.id, ...(seat.role ? { role: seat.role } : {}) });
   delete seat.cur;
-  if (!ok) seat.lockUntil = now + (cur.kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
+  // 答錯鎖 5 秒（應用題 3 秒）；突發事件中只鎖 2 秒
+  if (!ok) seat.lockUntil = now + (surge && run.config.surge ? run.config.surge.lock : cur.kind === 'ultimate' ? PVP_LOCK_ULT_MS : PVP_LOCK_MS);
   return {
     correct: ok,
     answer: cur.order.indexOf(item.answer),
@@ -254,7 +256,7 @@ export function pvpCsvRows(store: PvpStore): (string | number)[][] {
   for (const run of store.pvpRuns || []) {
     const play = store.pvpPlay?.[run.id];
     if (!play) continue;
-    const state = pvpReplay(run.config, play.actions, Math.max(0, (run.endedAt ?? run.startedAt + run.seconds * 1000) - run.startedAt));
+    const state = pvpReplay(run.config, play.actions, Math.max(0, run.endedAt !== undefined ? run.endedAt - run.startedAt : pvpMaxMs(run.config)));
     for (const a of play.actions) {
       if (a.op) continue;
       rows.push(['紅藍魔王對決', a.seat, NAME[a.kind], TEAM[a.team], '', a.ok ? 'Y' : 'N', state.stats[String(a.seat)]?.score ?? 0, '', '', new Date(run.startedAt + a.t).toISOString()]);
@@ -291,7 +293,19 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
       passive: sub('passive', ['shield', 'attack', 'ultimate']),
       fatigue: sub('fatigue', ['window', 'from', 'min']),
       order: sub('order', ['boost', 'ms', 'cool']),
+      // 突發事件（2026-12-11 之後的場次才有）
+      ...(c.surge !== undefined
+        ? (() => {
+            const g = record(c.surge);
+            assert(Array.isArray(g.pct) && g.pct.length >= 1 && g.pct.length <= 5, '紅藍魔王對決設定不正確');
+            return {
+              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])) },
+              seed: integer(c.seed ?? 1, 0, 2147483647),
+            };
+          })()
+        : {}),
     } as unknown as PvpConfig;
+    assert(!config.surge || (config.surge.max > 0 && config.surge.per > 0), '紅藍魔王對決設定不正確');
     assert(config.decayEvery > 0 && config.blockStep > 0, '紅藍魔王對決設定不正確');
     const teams: Record<string, PvpTeam> = {};
     for (const [k, v] of Object.entries(record(r.teams ?? {}))) teams[String(seatNo(Number(k)))] = team(v);
@@ -330,11 +344,12 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
       assert(PVP_KINDS.includes(a.kind as PvpKind), '紅藍魔王對決題目類型不正確');
       return {
         t: ms(a.t),
-        seat: seatNo(a.seat),
+        // 老師提早發動突發事件的動作是 0 號
+        seat: a.op === 'surge' ? integer(a.seat, 0, 0) : seatNo(a.seat),
         team: team(a.team),
         kind: a.kind as PvpKind,
         w: integer(a.w, 1, 200),
-        ...(a.op === 'order' ? { op: 'order' as const } : { ok: a.ok === true }),
+        ...(a.op === 'order' || a.op === 'surge' ? { op: a.op } : { ok: a.ok === true }),
         ...(typeof a.q === 'string' && /^[\w-]{1,80}$/.test(a.q) ? { q: a.q } : {}),
         ...(PVP_ROLES.includes(a.role as PvpRole) ? { role: a.role as PvpRole } : {}),
       };

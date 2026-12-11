@@ -31,7 +31,7 @@ import { PK_COUNTDOWN_MS, decide, quizLocked, quizOver } from '../shared/quiz';
 import { drawPaper, drawReview, drawUnit, instantFeedback, instantFor, isCorrect, levelPairs, makeBot, newMatch, paperFor, quizRecord, quizView, restoreQuiz, runBank, score, sheetResult, viewRun, type QuizStore } from './quiz';
 import { analysisContext, analysisTaken, answerRaid, newQuestion, questionFor, raidBank, raidCorrect, raidHasAnalysis, skipRaid, raidCsvRows, raidOver, raidState, raidView, restoreRaid, type RaidStore } from './raid';
 import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpView, restorePvp, type PvpStore } from './raid-pvp';
-import { PVP_COUNTDOWN_MS, PVP_SECONDS, PVP_TEAMS, pvpConfig, type PvpTeam } from '../shared/raid-pvp';
+import { PVP_COUNTDOWN_MS, PVP_KIND_LEVEL, PVP_SECONDS, PVP_TEAMS, pvpConfig, pvpSurgeEarly, pvpSurgeLeft, type PvpTeam } from '../shared/raid-pvp';
 import { RAID_ALL_KINDS, RAID_COUNTDOWN_MS, RAID_ROLES, raidConfig, type RaidDifficulty, type RaidKind, type RaidRole } from '../shared/raid';
 import { answerDuel, duelBank, duelCsvRows, duelJoin, duelOver, duelState, duelTeams, duelView, problemView, restoreDuel, startProblem, type DuelStore } from './duel';
 import { DUEL_COUNTDOWN_MS } from '../shared/duel';
@@ -475,7 +475,7 @@ function startPvp(state: State, s: StoredSession, seconds: number, online?: Pres
   closeCross(s);
   closePvp(s);
   const seats = [...onlineSeats(state, s, online)];
-  const run = newPvpRun(uuid(), seconds, pvpConfig(seconds), pvpTeams(seats, (n) => seatLevel(state, s, n)), Date.now() + PVP_COUNTDOWN_MS);
+  const run = newPvpRun(uuid(), seconds, pvpConfig(seconds, {}, crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647), pvpTeams(seats, (n) => seatLevel(state, s, n)), Date.now() + PVP_COUNTDOWN_MS);
   session.pvp = run;
   (s.pvpRuns ||= []).push(clone(run));
   pvpPlayOf(s, run).seats = Object.fromEntries(Object.entries(before || {}).flatMap(([seat, x]) => (x.role ? [[seat, { role: x.role, used: {} }]] : [])));
@@ -2120,6 +2120,17 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             syncPvpRun(s);
             break;
           }
+          case 'pvp-surge': {
+            // 老師提早發動下一次突發事件（10 秒預告後開始；總數仍 3 次）
+            const run = session.pvp;
+            const t = Date.now();
+            assert(run && !pvpOver(run, pvpState(run, s, t)), '目前沒有進行中的紅藍魔王對決', 409);
+            const elapsed = pvpElapsed(run, t);
+            assert(elapsed >= 0, '還沒開戰', 409);
+            assert(pvpSurgeEarly(run.config, pvpState(run, s, t), elapsed) !== null, '現在不能發動突發事件（事件進行中、預告中、已經 3 次，或太接近決戰時刻）', 409);
+            pvpPlayOf(s, run).actions.push({ t: elapsed, seat: 0, team: 'red', kind: 'attack', op: 'surge', w: 1 });
+            break;
+          }
           case 'pvp-sign-clear': {
             const run = session.pvp;
             assert(run, '目前沒有紅藍魔王對決', 409);
@@ -2951,13 +2962,19 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         assert(t >= run.startedAt - 1500, '還沒開戰', 409);
         const state0 = pvpState(run, s, t);
         assert(!pvpOver(run, state0), '戰鬥已經結束', 409);
+        const sg = state0.surge?.cur;
         if (body.op === 'draw') {
           assert(seat.role, '請先選角色', 409);
+          if (sg) {
+            assert(body.kind === sg.kind, `突發事件中只能做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
+            assert(pvpSurgeLeft(run.config, state0, user.seat!) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
+          }
           const question = pvpDraw(bank, seat, body.kind, t);
           session.revision++;
           return save({ question, revision: session.revision });
         }
         if (body.op === 'order') {
+          assert(!sg, '突發事件中不能下號令', 409);
           play.actions.push(pvpOrder(run, play.actions, state0, user.seat!, body.kind, Math.max(0, elapsed)));
           session.revision++;
           return save({ ok: true, revision: session.revision });
@@ -2969,7 +2986,17 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           return save({ sign, revision: session.revision });
         }
         assert(body.op === 'answer', '未知的操作');
-        const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t);
+        if (sg) {
+          // 事件開始前抽的別類題目：不算、換成這一類
+          if (seat.cur && seat.cur.kind !== sg.kind) {
+            delete seat.cur;
+            session.revision++;
+            await store.write(state);
+            assert(false, `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
+          }
+          assert(pvpSurgeLeft(run.config, state0, user.seat!) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
+        }
+        const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg);
         syncPvpRun(s);
         session.revision++;
         return save({ ...result, revision: session.revision });
