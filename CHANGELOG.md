@@ -1,7 +1,21 @@
 # 版本紀錄
 
 
-## 未部署 — 2026-12-11（feat/quad-live：解一元二次方程式・全班連線對戰）
+## 已部署 — 2026-12-12（Worker 版本 c9358f38；解一元二次方程式・全班連線對戰＋紅藍對決試玩回饋，main 9884fd2）
+
+- 老師說「部署」，回覆的是協調者「紅藍對決會部署，全班連線對戰要一起部署嗎？」。
+  - 部署前線上版本是 4e1b63bd。回退：`npx wrangler rollback 4e1b63bd-b18d-4855-ad86-54a790f3244a --env production`。
+  - 從主資料夾部署：main e04f1d1（紅藍對決試玩回饋：等待大廳、事件不打斷作答、白話提示、大螢幕動畫、結算修正、題庫健檢）快轉合併 feat/quad-live，到 9884fd2。衝突已先在 feat/quad-live 解決（src/main.ts、worker/app.ts 各 2 處，兩邊保留）。
+- 部署前：
+  - `npm run check` 362／362。
+  - e2e raid-layout 單獨跑 5／5。
+  - e2e quad-live、cross-live、quad-duel、games、mastery、stage-focus、raid-pvp、raid、cross-pvp、raid-pvp-fx 共 58 項：兩個 worker 並行時，cross-live、cross-pvp、quad-live 各 1 項逾時；這 3 個檔案改成單一 worker 重跑，15／15 全過。
+- 冒煙：
+  - 首頁、`/m/`、`/api/config` 200；`/api/mastery` 401（未登入，正常）。
+  - 首頁與 `/m/`（沒有 QR 參數時顯示「網址格式不正確」，正常）沒有 console error。
+  - 正式站的 index-dX-drDaB.js 和本機建置逐位元組相同，含「全班連線對戰」與紅藍對決等待大廳（raidLobby）。
+  - 遊戲區卡片與等待大廳要老師登入才看得到；正式站的老師密碼不由我輸入，請老師登入後確認。
+
 
 - 老師說「開始做連線版」。每位同學在自己的 iPad 上各做一題，流程和大屏一樣：選方法 → 拖數字磚做計算過程 → 拖答案卡；十字交乘做十字圖。
 - 伺服器出題、逐步判定、決定冷卻：選錯方法或答案卡 3 秒，步驟填錯 2.5 秒。
