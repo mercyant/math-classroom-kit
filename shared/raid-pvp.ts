@@ -606,7 +606,7 @@ export function pvpShatterMs(c: PvpConfig, shieldMs: number) {
 }
 /** 現在的護盾遇到大招能擋幾 %（先碎盾再算；大螢幕顯示用，和結算一致）。 */
 export function pvpUltBlockNow(c: PvpConfig, shieldMs: number) {
-  return pvpUltBlock(c, shieldMs - pvpShatterMs(c, shieldMs));
+  return pvpUltBlock(c, Math.max(0, shieldMs - pvpShatterMs(c, shieldMs)));
 }
 /** 從最早存的開始扣護盾，回傳用到誰的（守護榜記擋下次數）。 */
 function takeShield(side: PvpSide, ms: number): number[] {
