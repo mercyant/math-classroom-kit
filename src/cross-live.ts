@@ -296,6 +296,12 @@ export function crossLiveGameCardHtml(sessions: Session[]): string {
 }
 
 /* ───────── 學生 iPad ───────── */
+/** 手上的題：紅藍對決上一次突發事件中拿的（本機時鐘已經算到事件結算）就當作沒有，回到選招。 */
+function liveItem(v: CrossLiveView): CrossLiveItem | undefined {
+  const it = v.mine?.item;
+  if (!it || it.sg === undefined || !v.pvp) return it;
+  return pvpNow(pvpLiveOf(v.pvp), H.serverTime()).surge?.done.some((d) => d.i === it.sg) ? undefined : it;
+}
 function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   const runId = v.run.id;
   const pend = pendingOf(runId);
@@ -303,7 +309,7 @@ function shownItem(v: CrossLiveView): CrossLiveItem | undefined {
   if (crossPhase(v, H.serverTime()) === 'over') return undefined;
   const res = resultOf(runId);
   if (res) return res.item;
-  return v.mine?.item;
+  return liveItem(v);
 }
 function mode(v: CrossLiveView, now: number): 'wait' | 'cool' | 'item' | 'pending' | 'result' | 'paused' | 'over' {
   const runId = v.run.id;
@@ -312,7 +318,7 @@ function mode(v: CrossLiveView, now: number): 'wait' | 'cool' | 'item' | 'pendin
   if (phase === 'over') return 'over';
   if (resultOf(runId)) return 'result';
   if (phase === 'paused') return 'paused';
-  if (v.mine?.item) return 'item';
+  if (liveItem(v)) return 'item';
   // 沒有本機判定（例如答錯後重新整理）但伺服器說還在冷卻：倒數畫面由 mine.cool 重建，倒數完回到 wait 自動拿題
   return coolLeft(v.mine?.cool, now) > 0 ? 'cool' : 'wait';
 }
