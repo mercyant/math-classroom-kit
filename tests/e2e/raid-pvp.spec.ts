@@ -231,8 +231,14 @@ test('raid pvp: the games area card starts a red-blue battle', async ({ browser 
   await card.locator('[data-raid-seconds]').selectOption('480');
   await card.getByTestId('game-raid-start').click();
   const ok = tp.getByTestId('game-raid-confirm');
-  await expect(tp.getByTestId('pvp-board').or(ok)).toBeVisible({ timeout: 15_000 });
+  await expect(tp.getByTestId('raid-lobby-board').or(ok)).toBeVisible({ timeout: 15_000 });
   if (await ok.isVisible()) await ok.click();
+  // 等待大廳（老師 12/11）：大螢幕有 QR、紅藍預定分隊；按「開始」才開戰
+  await expect(tp.getByTestId('raid-lobby-board')).toBeVisible({ timeout: 15_000 });
+  await expect(tp.getByTestId('lobby-team-red')).toBeVisible();
+  await expect(tp.getByTestId('lobby-team-blue')).toBeVisible();
+  await expect(tp.getByTestId('raid-lobby-panel')).toBeVisible();
+  await tp.getByTestId('lobby-go').click();
   await expect(tp.getByTestId('pvp-board')).toBeVisible({ timeout: 15_000 });
   const sessionId = tp.url().split('/session/')[1];
   cleanup.push({ context: teacher.context, id: sessionId });

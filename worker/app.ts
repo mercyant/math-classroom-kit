@@ -440,6 +440,8 @@ function recordRaidBest(state: State, s: StoredSession) {
 }
 /** 收起魔王戰（記上結束時間，紀錄與結算才算得到）。 */
 function closeRaid(s: StoredSession, state?: State) {
+  // 等待大廳跟著收起（開了別的活動，舊大廳的「開始」不能再把那個活動關掉）
+  s.session.raidLobby = null;
   const run = s.session.raid;
   if (!run) return;
   run.endedAt ??= Date.now();
@@ -611,6 +613,8 @@ function bumpRound(session: Session, kind: keyof NonNullable<Session['rounds']>)
 }
 /** 換頁：關閉這一頁的作答、搶答與結果顯示。 */
 function moveSlide(session: Session, index: number) {
+  // 離開魔王戰頁：等待大廳收起
+  if (session.raidLobby && index !== session.slideIndex) session.raidLobby = null;
   session.maxSlide = Math.max(reachedSlide(session), index);
   session.slideIndex = index;
   session.activityOpen = false;
@@ -775,6 +779,7 @@ function startQuiz(s: StoredSession, run: QuizRun, state: State) {
   session.activityDeadline = null;
   session.practice = null;
   session.pkLobby = null;
+  session.raidLobby = null;
   session.quiz = run;
   (s.quizRuns ||= []).push(clone(run));
   (s.quizSheets ||= {})[run.id] = {};
@@ -2182,12 +2187,15 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             // 等待大廳 →「開始」：用大廳的設定開戰，倒數 5 秒
             const lobby = session.raidLobby;
             assert(lobby, '目前沒有等待中的魔王戰', 409);
+            // 別的分頁換成另一個大廳：舊畫面的按鈕不算
+            assert(body.lobbyAt === undefined || body.lobbyAt === lobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
             assert(raidBank(session.lessonId), '這一課沒有魔王戰題庫', 409);
             if (lobby.mode === 'pvp') startPvp(state, s, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS, lobby.at % 2147483647);
             else startRaid(state, s, lobby.difficulty, lobby.seconds, ctx.online?.(), LOBBY_COUNTDOWN_MS);
             break;
           }
           case 'raid-lobby-close':
+            assert(!session.raidLobby || body.lobbyAt === undefined || body.lobbyAt === session.raidLobby.at, '等待大廳已經換了，請看一下畫面再按', 409);
             session.raidLobby = null;
             break;
           case 'raid-end': {
@@ -2470,6 +2478,7 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             closeCross(s);
             session.quiz = null;
             session.pkLobby = { pairs: [], waiting: null, buzz: false, ...(unit ? { unit } : {}) };
+            session.raidLobby = null;
             bumpRound(session, 'pk');
             break;
           }
@@ -3068,7 +3077,10 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           // 先確認送出的是目前這一題（舊分頁、晚到的送出不能作廢新題）
           assert(typeof body.itemId === 'string' && body.itemId === prev.cur.id, '這一題已經送出了，請拿下一題', 409);
           // 上一次事件中拿的題目（事件已經結算）：不算，要重新選；事件開始前就拿到的題目照一般招式算（老師 12/11）
-          const stale = prev.cur.sg !== undefined && prev.cur.sg !== sg?.i;
+          // 拿著事件前的題撐過一整次事件、留到下一次事件才送：也不算（只算「這次事件開始時手上那一題」）
+          const lastEnd = pvp.state.surge?.done.at(-1)?.end;
+          const held = prev.cur.sg === undefined && !!sg && lastEnd !== undefined && crossPvpElapsed(run, prev.cur.issuedAt) < lastEnd;
+          const stale = (prev.cur.sg !== undefined && prev.cur.sg !== sg?.i) || held;
           if (stale) {
             delete prev.cur;
             session.revision++;
@@ -3211,8 +3223,11 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
         assert(seat.cur && seat.cur.id === body.q && pvpTok(seat.cur) === body.tok, '這一題已經換了，請看新的題目', 409);
         // 上一次事件中抽的題目（事件已經結算）：不算，要重新選
         // 事件開始前就拿到的題目（cur.sg 沒有記）：老師 12/11「當下正在做的題目也要算完」→ 照一般招式算，送出後才做事件題
-        const stale = seat.cur && seat.cur.sg !== undefined && seat.cur.sg !== sg?.i;
-        const carry = !!sg && !!seat.cur && seat.cur.sg === undefined;
+        // 拿著事件前的題撐過一整次事件、留到下一次事件才送：也不算（只算「這次事件開始時手上那一題」）
+        const lastEnd = state0.surge?.done.at(-1)?.end;
+        const held = !!sg && !!seat.cur && seat.cur.sg === undefined && lastEnd !== undefined && pvpElapsed(run, seat.cur.at) < lastEnd;
+        const stale = (seat.cur && seat.cur.sg !== undefined && seat.cur.sg !== sg?.i) || held;
+        const carry = !!sg && !!seat.cur && seat.cur.sg === undefined && !held;
         if (stale) {
           delete seat.cur;
           session.revision++;

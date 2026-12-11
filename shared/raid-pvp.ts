@@ -790,7 +790,9 @@ export function pvpAct(c: PvpConfig, s: PvpState, a: PvpAction): PvpState {
     if (!a.op) surgeAnswer(c, s, a);
     return s;
   }
-  // a.pre：事件開始前就拿到的題目，事件中才送出 → 照一般招式算（傷害、護盾、大招能量立刻生效；計時照樣暫停）
+  // a.pre：事件開始前就拿到的題目，事件中才送出 → 照一般招式算（傷害、護盾、大招能量立刻生效）。
+  // 事件中戰鬥時間停在事件開始那一刻：照那一刻算（大招預告、號令、疲勞都和其他招式同一個時鐘，結算後不會多等）
+  if (s.surge?.cur && a.pre) a = { ...a, t: s.surge.cur.at };
   const me = s.side[a.team],
     foe = s.side[other(a.team)];
   const x = stat(s, a.seat, a.team);
@@ -959,7 +961,7 @@ export function pvpExplain(c: PvpConfig, s: PvpState, team: PvpTeam, t: number):
   if (foe.shield >= 8000) return `敵方護盾很厚：普攻會先被護盾吃掉；蓄大招，大招會打碎 ${c.shatter}% 護盾`;
   const tired = PVP_KINDS.find((k) => pvpFatigue(c, me, k, t, me.w) < 0.9);
   if (tired) return `同一招做太多，${PVP_KIND_NAME[tired]}的威力會變差：換另一招效果比較好`;
-  if (me.low) return `背水一戰：血量低於一半，我方大招能量 ×${1 + c.lowGauge / 100}，多做應用題有機會翻盤`;
+  if (me.hp < (c.hp * c.low) / 100) return `背水一戰：血量低於一半，我方大招能量 ×${1 + c.lowGauge / 100}，多做應用題有機會翻盤`;
   const basics = [
     `普攻（記憶題）：直接打對方城堡；對方有護盾時先扣護盾`,
     `護盾（理解題）：每題存 ${sec(c.shieldMs)} 秒，能完全擋下普攻；大招打來只能擋一部分`,

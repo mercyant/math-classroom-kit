@@ -605,3 +605,28 @@ test('突發事件（老師 12/11）：事件開始前拿到的題目在事件�
   assert.equal(carried.surge.cur.by['3'], undefined);
   assert.ok(carried.surge.cur, '事件繼續');
 });
+
+test('突發事件：事件中送出的事件前題目照「事件開始那一刻」算（大招預告結算後照樣 10 秒、不會多等）', () => {
+  const c = S(5);
+  const at = P.pvpSurgePlan(c, 0);
+  // 紅隊先把大招能量集到接近滿
+  const base = [];
+  for (let i = 0; i < 400; i++) {
+    base.push(ans(1000 + i, 1 + (i % 5), 'red', 'ultimate', true, 5));
+    const st = P.pvpReplay(c, base, 1000 + i);
+    if (st.side.red.ult >= 90 || st.side.red.ultAt !== null) break;
+  }
+  const pre = P.pvpReplay(c, base, at + 500);
+  assert.equal(pre.side.red.ultAt, null, "還沒放大招"); assert.ok(pre.surge.cur, "事件進行中");
+  const acts = [...base];
+  let t = at + 20_000;
+  let st;
+  for (let i = 0; i < 20; i++) {
+    acts.push(ans(t, 1 + (i % 5), 'red', 'ultimate', true, 5, { pre: true }));
+    st = P.pvpReplay(c, acts, t);
+    if (st.side.red.ultAt !== null) break;
+    t += 10;
+  }
+  assert.notEqual(st.side.red.ultAt, null, '事件中照一般招式集滿大招');
+  assert.equal(st.side.red.ultAt - st.surge.cur.at, c.warnMs, '預告從事件開始那一刻算');
+});

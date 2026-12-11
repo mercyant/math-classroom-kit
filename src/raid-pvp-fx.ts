@@ -108,7 +108,8 @@ function attack(layer: HTMLElement, board: HTMLElement, e: PvpEvent, team: PvpTe
   el.removeAttribute('style');
   el.style.cssText = `--x0:${x0}px;--y0:${y0}px;--xm:${xm}px;--ym:${ym}px;--x1:${x1}px;--y1:${y1}px;--r0:${deg(ym - y0, xm - x0)};--rm:${deg(y1 - y0, x1 - x0)};--r1:${deg(y1 - ym, x1 - xm)};animation-duration:${FLY_MS}ms`;
   setTimeout(() => {
-    if (el.isConnected || layer.isConnected) land();
+    // 飛行中被清掉（對決結束、畫面換掉）：不補落點
+    if (el.isConnected) land();
   }, FLY_MS - 40);
 }
 /** 護盾罩閃一下（擋下普攻、存護盾、大招被擋）。 */
@@ -206,6 +207,9 @@ export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, fresh:
   const over = !!s.result || !!board.querySelector('[data-testid="pvp-result"]');
   if (over) {
     if (layer.firstChild) layer.replaceChildren();
+    // 致勝的那一擊（和結算同一次更新到）：還是演出落點，不留常駐效果
+    const last = fresh.filter((e) => (e.k === 'ult' || e.k === 'atk') && e.team).at(-1);
+    if (last?.k === 'ult') ult(layer, board, last, last.team!);
     return;
   }
   persistent(layer, board, s, over);

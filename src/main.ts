@@ -2354,10 +2354,13 @@ function refreshRaid() {
     if (host && !showPvpBoard()) {
       if (showRaidLobby()) {
         const html = raidLobbyBoardHtml();
-        if (host.dataset.lobby !== html) {
+        if (host.dataset.lobby !== html || !host.querySelector('[data-testid="raid-lobby-board"]')) {
           host.dataset.lobby = html;
           host.innerHTML = html;
         }
+        const cnt = document.querySelector('[data-testid="raid-lobby-count"]');
+        const n = String((v.roster || []).filter((r) => r.online).length);
+        if (cnt && cnt.textContent !== n) cnt.textContent = n;
       } else if (showRaidBoard()) {
         delete host.dataset.lobby;
         if (!host.querySelector('[data-testid="raid-board"]')) {
@@ -2375,6 +2378,7 @@ function refreshRaid() {
           wireArt(host);
         }
       } else if (host.innerHTML && !showPvpBoard()) host.innerHTML = '';
+      if (!showRaidLobby()) delete host.dataset.lobby;
     }
   }
   if (user.role === 'teacher') {
@@ -2429,6 +2433,8 @@ function refreshRaid() {
 }
 setInterval(() => {
   if (view?.raid && view.session.raid) refreshRaid();
+  // 等待大廳：QR 產生好、學生陸續加入（輪詢更新名冊）都要重畫
+  else if (view?.session.raidLobby && document.querySelector('#raid-board-host')) refreshRaid();
 }, 250);
 
 /* ───────────── 紅藍魔王對決（src/raid-pvp-ui.ts） ───────────── */
@@ -3181,7 +3187,7 @@ function viewSignature(v: SessionView) {
   const s = v.session;
   // 學生端：自己被派到（或結束）補救練習也要整個重畫
   const mine = user?.role === 'student' ? (v.practice?.entries.length ?? 0) : '';
-  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.pvp?.id ?? ''}/${s.pvp?.endedAt ?? ''}`, `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
+  return [s.id, s.slideIndex, reachedOf(s), s.activityOpen, s.resultsVisible, s.followTeacher, s.ended, s.activityDeadline ?? '', s.practice?.startedAt ?? '', s.danmakuOpen ?? false, s.photoOpen ?? false, `${s.quiz?.id ?? ''}/${s.quiz?.endedAt ?? ''}`, `${s.raid?.id ?? ''}/${s.raid?.endedAt ?? ''}`, `${s.pvp?.id ?? ''}/${s.pvp?.endedAt ?? ''}`, s.raidLobby ? `${s.raidLobby.mode}/${s.raidLobby.at}` : '', `${s.duel?.id ?? ''}/${s.duel?.endedAt ?? ''}`, `${s.cross?.id ?? ''}/${s.cross?.endedAt ?? ''}/${s.cross?.pausedAt ?? ''}/${s.cross?.team ?? ''}`, s.pkLobby ? JSON.stringify(s.pkLobby) : '', `${v.danmakuQuota?.limited ?? ''}/${v.danmakuQuota?.eligible ?? ''}`, mine].join(':');
 }
 function gradesSignature(v: SessionView) {
   return v.grades.map((g) => `${g.answerId}:${g.total}:${g.released}:${g.gradedAt}`).sort().join('|');
@@ -3399,6 +3405,10 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       if (opened && user.role === 'student') studentTab = 'answer';
       // 魔王戰、步驟格鬥開始：直接到作答區（和換頁同時到也一樣）
       if ((newRaid || (!!n.session.duel && n.session.duel.id !== prevDuel)) && user.role === 'student') studentTab = 'answer';
+      // 等待大廳開了、紅藍對決開始：手機也直接到作答區（等待卡、選角色都在那裡）
+      const newLobby = !!n.session.raidLobby && n.session.raidLobby.at !== view.session.raidLobby?.at;
+      const newPvp = !!n.session.pvp && n.session.pvp.id !== view.session.pvp?.id;
+      if ((newLobby || newPvp) && user.role === 'student') studentTab = 'answer';
       // 新的一次測驗／PK／錯題練習：清掉上一次的提示，從第 1 題開始
       if (newQuiz && user.role === 'student') {
         studentTab = 'answer';
@@ -3427,7 +3437,7 @@ async function applyViewNow(next: SessionView | { session: null }, route: string
       if (user.role === 'student') mergeCrossPush(n, view);
       view = n;
       if (quizChanged && !busy) refreshQuiz();
-      if (n.raid && !busy) refreshRaid();
+      if ((n.raid || n.session.raidLobby !== undefined) && !busy) refreshRaid();
       if ((n.pvp || document.querySelector('[data-testid="pvp-board"]')) && !busy) refreshPvp();
       if (n.duel && !busy) refreshDuel();
       if ((n.cross || document.querySelector('#cross-live-host')?.innerHTML) && !busy) refreshCross();
@@ -4406,9 +4416,11 @@ async function action(el: HTMLElement) {
     }
     case 'raid-end':
     case 'raid-close':
+      return control(act);
     case 'raid-lobby-go':
     case 'raid-lobby-close':
-      return control(act);
+      // 帶著畫面上的大廳：別的分頁已經換成另一個大廳時伺服器回 409
+      return control(act, view?.session.raidLobby ? { lobbyAt: view.session.raidLobby.at } : {});
     case 'raid-mode':
       prefs.set('raidMode', el.dataset.mode === 'pvp' ? 'pvp' : 'coop');
       return renderSession();
