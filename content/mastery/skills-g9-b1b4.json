@@ -1,0 +1,302 @@
+[
+  {
+    "id": "G9-B1-01",
+    "grade": 9,
+    "book": "B1",
+    "chapter": "第1章 整數與數線",
+    "section": "B1-1",
+    "name": "負分數四則運算與絕對值",
+    "curriculum_codes": ["N-7-3", "N-7-4", "n-IV-2"],
+    "prereq_ids": [],
+    "tip_md": "口訣：先算括號內與絕對值（$|a|\\ge 0$ 永遠非負），再做乘除（「負負得正」看負號個數），最後由左而右加減，遇到 $-(-a)$ 記得變 $+a$。",
+    "study_links": [
+      { "label": "數感練功坊 B1 第一章", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9101
+  },
+  {
+    "id": "G9-B1-02",
+    "grade": 9,
+    "book": "B1",
+    "chapter": "第1章 整數與數線",
+    "section": "B1-1",
+    "name": "科學記號乘除與單位換算",
+    "curriculum_codes": ["N-7-8", "n-IV-3"],
+    "prereq_ids": ["G9-B1-01"],
+    "tip_md": "口訣：寫成 $a \\times 10^n$ 時，$1 \\le a < 10$！單位換算先寫成 $10^k$，底數 $10$ 相乘指數相加、相除指數相減，最後調整係數並補回次數。",
+    "study_links": [
+      { "label": "數感練功坊 B1 科學記號", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9102
+  },
+  {
+    "id": "G9-B1-03",
+    "grade": 9,
+    "book": "B1",
+    "chapter": "第2章 因數、倍數與分數",
+    "section": "B1-2",
+    "name": "標準分解式、最大公因數與最小公倍數",
+    "curriculum_codes": ["N-7-2", "n-IV-1"],
+    "prereq_ids": [],
+    "tip_md": "口訣：最大公因數取「共有質因數的較小次方」；最小公倍數取「全部出現過質因數的較大次方」；兩數相除時指數直接相減，看清題目求誰再下筆。",
+    "study_links": [
+      { "label": "數感練功坊 B1 第二章", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9103
+  },
+  {
+    "id": "G9-B1-04",
+    "grade": 9,
+    "book": "B1",
+    "chapter": "第3章 一元一次方程式",
+    "section": "B1-3",
+    "name": "一元一次方程式列式與生活應用",
+    "curriculum_codes": ["A-7-3", "a-IV-2"],
+    "prereq_ids": ["G9-B1-01"],
+    "tip_md": "口訣：設清楚 $x$ 代表誰（例如「平日每小時」），把總金額逐項列成等式；算出 $x$ 後一定要回頭檢查最後一句問的是「平日」還是「假日」！",
+    "study_links": [
+      { "label": "數感練功坊 B1 第三章", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9104
+  },
+  {
+    "id": "G9-B1-05",
+    "grade": 9,
+    "book": "B1",
+    "chapter": "第2章 因數、倍數與分數",
+    "section": "B1-2",
+    "name": "倍數、餘數不足與區間整除推理",
+    "curriculum_codes": ["N-7-2", "N-7-3", "n-IV-1"],
+    "prereq_ids": ["G9-B1-03"],
+    "tip_md": "口訣：「多 $8$ 個（除以 $12$）」與「少 $4$ 個（除以 $15$）」其實都是「再補 $4$ 個就整除」！所以總數 $= [12, 15]\\times m - 4$，再用區間與整除條件篩選。",
+    "study_links": [
+      { "label": "數感練功坊 B1 餘數應用", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9105
+  },
+  {
+    "id": "G9-B2-01",
+    "grade": 9,
+    "book": "B2",
+    "chapter": "第1章 二元一次聯立方程式",
+    "section": "B2-1",
+    "name": "二元一次聯立方程式與加減消去法",
+    "curriculum_codes": ["A-7-4", "a-IV-4"],
+    "prereq_ids": ["G9-B1-04"],
+    "tip_md": "口訣：設兩種物品為 $x, y$，寫出兩條總價等式；先把其中一個未知數係數乘成相同再相減，分別求出 $x, y$ 後，記得計算題目問的差額或總和。",
+    "study_links": [
+      { "label": "數感練功坊 B2 第一章", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9201
+  },
+  {
+    "id": "G9-B2-02",
+    "grade": 9,
+    "book": "B2",
+    "chapter": "第5章 統計",
+    "section": "B2-5",
+    "name": "統計圖表判讀、平均數與中位數變動",
+    "curriculum_codes": ["D-7-1", "D-7-2", "d-IV-1"],
+    "prereq_ids": [],
+    "tip_md": "口訣：奇數人 $N$ 的中位數是第 $\\frac{N+1}{2}$ 位、偶數人取第 $\\frac{N}{2}$ 與 $\\frac{N}{2}+1$ 位的平均！用「累積次數」由小到大一路加總，切勿看錯落點組別。",
+    "study_links": [
+      { "label": "數感練功坊 B2 統計圖表", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9202
+  },
+  {
+    "id": "G9-B2-03",
+    "grade": 9,
+    "book": "B2",
+    "chapter": "第3章 比與比例式",
+    "section": "B2-3",
+    "name": "比例式與連比分配應用",
+    "curriculum_codes": ["N-7-9", "n-IV-4"],
+    "prereq_ids": [],
+    "tip_md": "口訣：「$3$ 甲 $= 2$ 乙」代表 甲 $:$ 乙 $= 2 : 3$（係數互換，別寫反！）；先將共同項化成最小公倍數合併為連比，再用總份數除總量算出每份多少。",
+    "study_links": [
+      { "label": "數感課堂 9上 1-1 連比例", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9203
+  },
+  {
+    "id": "G9-B2-04",
+    "grade": 9,
+    "book": "B2",
+    "chapter": "第4章 一元一次不等式",
+    "section": "B2-4",
+    "name": "一元一次不等式列式與整數臨界門檻",
+    "curriculum_codes": ["A-7-7", "A-7-8", "a-IV-3"],
+    "prereq_ids": ["G9-B1-04"],
+    "tip_md": "口訣：遇到「超過、至少、更便宜」一律列不等式！解出小數或分數（例如 $x > 26.47$）後，若要求「至少」的整數人數，必須無條件進位取 $27$，並代入驗算確認。",
+    "study_links": [
+      { "label": "數感練功坊 B2 不等式", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9204
+  },
+  {
+    "id": "G9-B2-05",
+    "grade": 9,
+    "book": "B2",
+    "chapter": "第2章 直角坐標與二元一次方程式的圖形",
+    "section": "B2-2",
+    "name": "直角坐標、兩直線交點與圍成面積",
+    "curriculum_codes": ["G-7-1", "A-7-6", "g-IV-1"],
+    "prereq_ids": ["G9-B2-01"],
+    "tip_md": "口訣：求與 $x$ 軸交點令 $y=0$、求與 $y$ 軸交點令 $x=0$；兩直線交點用聯立方程式解出來！若題目說點在「第幾象限」，解完二次方程務必檢查 $x, y$ 正負號。",
+    "study_links": [
+      { "label": "數感練功坊 B2 直角坐標與直線", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9205
+  },
+  {
+    "id": "G9-B3-01",
+    "grade": 9,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "B3-2",
+    "name": "二次方根化簡、分母有理化與加減",
+    "curriculum_codes": ["N-8-1", "n-IV-5"],
+    "prereq_ids": [],
+    "tip_md": "口訣：加減前先「全部化成最簡根式」，分母有根號就上下同乘有理化！只有根號內完全相同的「同類方根」才能把係數相加減，根號內的數字絕不能直接相減。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-2 根式的運算）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9301
+  },
+  {
+    "id": "G9-B3-02",
+    "grade": 9,
+    "book": "B3",
+    "chapter": "第1章 乘法公式與多項式",
+    "section": "B3-1",
+    "name": "乘法公式展開與多項式係數比較",
+    "curriculum_codes": ["A-8-2", "A-8-3", "a-IV-5"],
+    "prereq_ids": [],
+    "tip_md": "口訣：$(A\\pm B)^2 = A^2 \\pm 2AB + B^2$，絕對不能漏掉中間項 $2AB$！比較一次項係數時要注意正負號，負數平方 $(-3)^2 = +9$ 永遠是正數。",
+    "study_links": [
+      { "label": "八上視覺化教材（1-1 乘法公式）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9302
+  },
+  {
+    "id": "G9-B3-03",
+    "grade": 9,
+    "book": "B3",
+    "chapter": "第3章 因式分解",
+    "section": "B3-3",
+    "name": "提公因式、乘法公式與十字交乘因式分解",
+    "curriculum_codes": ["A-8-4", "A-8-5", "a-IV-6"],
+    "prereq_ids": ["G9-B3-02"],
+    "tip_md": "口訣：遇共同一次因式問題，先把已知多項式十字交乘分解出所有因式，再看另一式常數項與整係數條件鎖定共用因式，切忌直接把兩式畫等號。",
+    "study_links": [
+      { "label": "數感課堂 十字交乘對戰", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/games", "kind": "interactive" }
+    ],
+    "sort_order": 9303
+  },
+  {
+    "id": "G9-B3-04",
+    "grade": 9,
+    "book": "B3",
+    "chapter": "第2章 平方根與畢氏定理",
+    "section": "B3-2",
+    "name": "畢氏定理與長方形摺疊多步計算",
+    "curriculum_codes": ["S-8-6", "S-7-5", "s-IV-7"],
+    "prereq_ids": ["G9-B3-01"],
+    "tip_md": "口訣：摺紙圖形必有「邊長與直角整個搬過去」；設某小段為 $x$，利用剩餘段 $(L-x)$ 在小直角三角形列畢氏定理，常可消掉 $x^2$ 直接解出 $x$。",
+    "study_links": [
+      { "label": "八上視覺化教材（2-3 畢氏定理）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9304
+  },
+  {
+    "id": "G9-B3-05",
+    "grade": 9,
+    "book": "B3",
+    "chapter": "第4章 一元二次方程式",
+    "section": "B3-4",
+    "name": "一元二次方程式求解與幾何面積應用",
+    "curriculum_codes": ["A-8-7", "a-IV-6"],
+    "prereq_ids": ["G9-B3-03", "G9-B3-04"],
+    "tip_md": "口訣：正方形內接正方形，四個角必是全等直角三角形；列出兩股平方和 $=$ 內正方形面積後解 $x$，最後一定要驗算邊長合理性並算出題目真正要求的面積。",
+    "study_links": [
+      { "label": "八上視覺化教材（4-3 一元二次應用）", "url": "https://kwmath-115-g8-interactive.pages.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9305
+  },
+  {
+    "id": "G9-B4-01",
+    "grade": 9,
+    "book": "B4",
+    "chapter": "第1章 數列與級數",
+    "section": "B4-1",
+    "name": "等差數列公差、第 n 項與級數求和",
+    "curriculum_codes": ["N-8-4", "N-8-5", "n-IV-7"],
+    "prereq_ids": [],
+    "tip_md": "口訣：第 $m$ 項到第 $n$ 項之間差了 $(n-m)$ 個公差 $d$！先算 $d = \\frac{a_n - a_m}{n - m}$（注意負號），再用 $a_k = a_n + (k-n)d$ 往後推，別算錯項數差。",
+    "study_links": [
+      { "label": "數感練功坊 B4 第一章", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9401
+  },
+  {
+    "id": "G9-B4-02",
+    "grade": 9,
+    "book": "B4",
+    "chapter": "第4章 平行與四邊形",
+    "section": "B4-4",
+    "name": "平行線截角、轉折角與正多邊形內外角",
+    "curriculum_codes": ["S-8-1", "S-8-3", "s-IV-3"],
+    "prereq_ids": [],
+    "tip_md": "口訣：平行線夾正多邊形或折線時，過轉折頂點「多畫一條平行線」，就能把內角切成上下兩部分，再用內錯角／同位角／同側內角互補一路傳遞過去。",
+    "study_links": [
+      { "label": "數感練功坊 B4 平行線截角", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9402
+  },
+  {
+    "id": "G9-B4-03",
+    "grade": 9,
+    "book": "B4",
+    "chapter": "第2章 函數與一次函數",
+    "section": "B4-2",
+    "name": "線型函數圖形、斜率與起始值反推",
+    "curriculum_codes": ["F-8-1", "F-8-2", "f-IV-1"],
+    "prereq_ids": ["G9-B2-05"],
+    "tip_md": "口訣：直線圖形不要直接拿單點成正比！先用兩點坐標算出固定變化率 $a = \\frac{y_2-y_1}{x_2-x_1}$，代回 $y = ax + b$ 求出初始值 $b$，再解目標時間或數值。",
+    "study_links": [
+      { "label": "數感練功坊 B4 一次函數", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9403
+  },
+  {
+    "id": "G9-B4-04",
+    "grade": 9,
+    "book": "B4",
+    "chapter": "第3章 三角形的基本性質",
+    "section": "B4-3",
+    "name": "尺規作圖痕跡辨識與三角形全等推理",
+    "curriculum_codes": ["S-8-12", "S-8-5", "s-IV-9"],
+    "prereq_ids": [],
+    "tip_md": "口訣：看到角平分線搭配對角線中垂線，用 ASA 全等可知兩鄰邊相等、四邊形為菱形；但角平分線交對邊於 $P$ 時，除非等腰，否則 $P$ 並不是對邊中點！",
+    "study_links": [
+      { "label": "數感課堂 9上 3-1 推理證明", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/", "kind": "interactive" }
+    ],
+    "sort_order": 9404
+  },
+  {
+    "id": "G9-B4-05",
+    "grade": 9,
+    "book": "B4",
+    "chapter": "第4章 平行與四邊形",
+    "section": "B4-4",
+    "name": "平行四邊形、等腰梯形雙高與面積法",
+    "curriculum_codes": ["S-8-9", "S-8-10", "s-IV-8"],
+    "prereq_ids": ["G9-B3-04", "G9-B4-02"],
+    "tip_md": "口訣：等腰梯形「從上底兩端畫兩條高」垂直下底，可把下底切成兩側等長直角股與中間上底；遇到求垂直距離 $DH \\perp AC$，立刻聯想 $\\triangle ACD$ 面積的兩種算法！",
+    "study_links": [
+      { "label": "數感練功坊 B4 平行與四邊形", "url": "https://math-classroom-kit.mathruffian-teaching.workers.dev/#/practice", "kind": "practice" }
+    ],
+    "sort_order": 9405
+  }
+]
