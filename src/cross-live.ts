@@ -780,7 +780,7 @@ export function mergeCrossPush(next: SessionView, prev: SessionView | null) {
   if (next.cross.mine?.item && crossLocal.done.has(next.cross.mine.item.id)) delete next.cross.mine.item;
   // 紅藍對決：上一次突發事件中拿的題（事件已經結算）不留，回到選招
   const it = next.cross.mine?.item;
-  if (it?.sg !== undefined && next.cross.pvp?.state.surge?.done.some((d) => d.i === it.sg)) delete next.cross.mine!.item;
+  if (it?.sg !== undefined && next.cross.pvp && (next.cross.pvp.state.surge?.done.some((d) => d.i === it.sg) || pvpNow(crossPvpLive(next.cross)!, H.serverTime()).surge?.done.some((d) => d.i === it.sg))) delete next.cross.mine!.item;
 }
 /** 換一場、換課、換頁（或收起）：清掉上一個範圍的本機狀態；世代加一，舊請求的回應一律丟掉。 */
 export function resetCrossLocal(scope = '') {

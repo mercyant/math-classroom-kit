@@ -90,6 +90,10 @@ export function pvpMove(b: PvpBattle, seat: number, team: PvpTeam) {
   b.teams[String(seat)] = team;
   b.roster[team].push(seat);
 }
+/** 開場時的兩隊人數（seat 0 的 team 動作）：突發事件的 80% 門檻從第一次事件就用對的人數。 */
+export function pvpRosterAction(b: PvpBattle): PvpAction {
+  return { t: 0, seat: 0, team: 'red', kind: 'attack', op: 'team', w: 1, ws: pvpSize(b) };
+}
 /** 老師換隊的紀錄（突發事件中，這個人的事件題跟著搬、兩隊人數更新；其他時候重播時不影響戰況）。 */
 export function pvpMoveAction(b: PvpBattle, seat: number, team: PvpTeam, elapsed: number): PvpAction {
   const ws = pvpSize(b);
@@ -393,7 +397,8 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
       return {
         t: ms(a.t),
         // 老師提早發動突發事件的動作是 0 號
-        seat: a.op === 'surge' ? integer(a.seat, 0, 0) : seatNo(a.seat),
+        // 老師提早發動突發事件、開場人數的動作是 0 號
+        seat: a.op === 'surge' || (a.op === 'team' && a.seat === 0) ? integer(a.seat, 0, 0) : seatNo(a.seat),
         team: team(a.team),
         kind: a.kind as PvpKind,
         w: integer(a.w, 1, 200),

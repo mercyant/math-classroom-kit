@@ -180,7 +180,9 @@ test('結束與紀錄：結算有排行榜；CSV、備份還原保留對決；�
   assert.match(String(csv), /紅藍魔王對決/);
   const json = (await f.call(`/api/sessions/${s.id}/export`)).body;
   assert.equal(json.pvpRuns.length, 1);
-  assert.equal(json.pvpPlay[run.id].actions.length, 1);
+  // 開場人數（0 號 team 動作）＋1 筆作答
+  assert.deepEqual(json.pvpPlay[run.id].actions.map((x) => x.op || 'answer'), ['team', 'answer']);
+  assert.equal(json.pvpPlay[run.id].actions[0].seat, 0);
   // 還原：備份裡的對決紀錄驗證後保留
   const restored = lib.restorePvp(json.pvpRuns, json.pvpPlay, 30);
   assert.equal(restored.pvpRuns[0].config.atk, run.config.atk);

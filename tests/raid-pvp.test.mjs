@@ -568,3 +568,12 @@ test('突發事件（Codex 第 4 輪）：事件中換隊後的人數帶到下�
   assert.deepEqual(s2.surge.cur.w, { red: 4, blue: 6 });
   assert.deepEqual(P.pvpSurgeDone(c, s2.surge.cur).need, { red: 4, blue: 5 });
 });
+
+test('突發事件（Codex 第 5 輪）：開場人數（0 號 team 動作）讓第一次事件就用對的人數', () => {
+  const c = S(3);
+  const at = P.pvpSurgePlan(c, 0);
+  const acts = [{ t: 0, seat: 0, team: 'red', kind: 'attack', op: 'team', w: 1, ws: { red: 5, blue: 5 } }, ans(1000, 1, 'red', 'shield', true, 5)];
+  const s = P.pvpReplay(c, acts, at + 1);
+  assert.deepEqual(s.surge.cur.w, { red: 5, blue: 5 });
+  assert.deepEqual(P.pvpSurgeDone(c, s.surge.cur).need, { red: 4, blue: 4 });
+});
