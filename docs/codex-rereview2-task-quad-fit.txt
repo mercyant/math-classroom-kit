@@ -1,0 +1,6 @@
+你是資深前端審查者。請用繁體中文做最後一輪聚焦複審（只讀不改），範圍是這個 worktree 尚未 commit 的變更（基準 HEAD 485b64a），前兩輪意見見 docs/CODEX-REVIEW-2026-12-11-quad-fit.md、docs/CODEX-REREVIEW-2026-12-11-quad-fit.md。
+第 2 輪之後新增的改動，只審這些：
+1. src/quad-duel.ts：waitReveal／revealFeedback——對手選好方法時，若這一邊還停在答對畫面，補上題型／最佳做法／★ 的揭曉（第 2 輪 should-fix 1）。
+2. src/quad-duel.ts fitHeight() 與 src/quad.css 的 .qd-short1／.qd-short2／--qd-ak：新 e2e 量 .qd-body 後發現 1280×720、1920×960 等高度下，最後一步的答案卡（2×2）下排被 .qd-body overflow:hidden 切掉。修法：高度不夠時先只留最後一行算式 → 答案卡縮小（0.9→0.65）→ 收起算式與步驟標題、答案卡再縮（→0.4，卡片最小高 44px）。
+3. tests/e2e/quad-duel.spec.ts 的 resize 測試（每次縮放後 elementFromPoint、data-k 會變）與不洩漏測試的補揭曉檢查。
+請找 blocker（會讓遊戲壞掉、作答卡住、判錯或洩漏答案）與 should-fix。輸出「必須修（blocker）」「建議修（should-fix）」「可以不修（nit）」，附檔案行號；沒有就寫「無」。

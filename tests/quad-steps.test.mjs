@@ -119,7 +119,8 @@ function truth(item, plan, st, fill) {
     case 'rt2': {
       if (item.form.t === 'ax2') return close(v('r'), Math.sqrt(item.form.b / item.form.a));
       const den = coef('den', 1);
-      if (!den || !v('rt')) return false;
+      // √ 那一格是主平方根，要填正的（Codex 2026-12-11：5±(−5) 不算）
+      if (!den || !(v('rt') > 0)) return false;
       const xs = [(v('nb') - v('rt')) / den, (v('nb') + v('rt')) / den];
       return sameSet([...new Set(xs.map((x) => Math.round(x * 1e9)))].map((x) => x / 1e9), roots([A, B, C]));
     }
@@ -159,8 +160,8 @@ test('方法規則：可行／最佳做法', () => {
   assert.deepEqual(m(std([1, -9, -9])).best, ['qf']);
   assert.deepEqual(m(std([2, 3, -1])).best, ['qf']);
   assert.deepEqual(m(std([1, 2, 5])).best, ['complete', 'qf']);
-  assert.deepEqual(m({ poly: [1, -14, 34], form: { t: 'sq', a: 1, b: -7, c: 15 } }).best, ['root']);
-  assert.deepEqual(m({ poly: [3, 0, -12], form: { t: 'ax2', a: 3, b: 12 } }).best, ['root']);
+  assert.deepEqual(m({ poly: [1, -14, 34], form: { t: 'sq', a: 1, b: -7, c: 15 } }).best, ['root', 'complete']);
+  assert.deepEqual(m({ poly: [3, 0, -12], form: { t: 'ax2', a: 3, b: 12 } }).best, ['root', 'complete']);
   // 可行
   const v = (eq) => m(eq).valid;
   assert.deepEqual(v(std([1, 5, 0])), ['gcf', 'complete', 'qf']);
@@ -281,4 +282,52 @@ test('公平：同一對左右兩題，每個可行方法的步驟與每一步�
         }
       }
     }
+});
+
+test('老師 2026-12-11：題目已是 (px＋q)²＝r 或 ax²＝b，選配方法直接從原式開平方（不同除、不展開）', () => {
+  // (5x＋4)²＝17：第一步 □x＋□＝±√□，正解 5、4、17；干擾磚（−4、−17、25…）都不對
+  const it = { key: '25,40,-1', eq: '(5x+4)^2=17', kind: 'sqrt', shape: 'scaled-irr', type: 'complete', poly: [25, 40, -1], form: { t: 'sq', a: 5, b: 4, c: 17 }, answer: Q.pm(-4, 1, 17, 5), options: [], correct: 0 };
+  const p = S.quadPlan(it, 'complete');
+  assert.deepEqual(p.prelude, []);
+  assert.deepEqual(p.steps.map((x) => x.id), ['rt1', 'rt2']);
+  const st = p.steps[0];
+  assert.deepEqual(st.slots, ['a', 'b', 'c']);
+  assert.deepEqual(st.answers, [{ a: 'n:5/1', b: 'n:4/1', c: 'n:17/1' }]);
+  for (const t of ['n:-4/1', 'n:-17/1', 'n:25/1']) assert.ok(st.tiles.some((x) => x.key === t), `少了干擾磚 ${t}`);
+  assert.ok(!JSON.stringify(p).includes('同除'));
+  assert.ok(S.judgeStep(st, { a: 'n:5/1', b: 'n:4/1', c: 'n:17/1' }).ok);
+  assert.ok(!S.judgeStep(st, { a: 'n:5/1', b: 'n:-4/1', c: 'n:17/1' }).ok);
+  assert.ok(!S.judgeStep(st, { a: 'n:25/1', b: 'n:4/1', c: 'n:17/1' }).ok);
+  // 一般式仍走同除、配方
+  const g = { key: '2,3,-1', eq: '2x^2+3x-1=0', kind: 'formula', shape: 'irrA', type: 'qf', poly: [2, 3, -1], form: { t: 'std' }, answer: Q.pm(-3, 1, 17, 4), options: [], correct: 0 };
+  assert.ok(JSON.stringify(S.quadPlan(g, 'complete')).includes('同除'));
+  // 抽出來的所有平方形式題：配方法的步驟＝開平方的步驟（同樣的格子），每一步都有正解在磚裡
+  for (const t of [['complete']])
+    for (const seed of [1, 7, 2026]) {
+      const d = Q.quadDeck(seed, t);
+      for (let i = 0; i < 40; i++)
+        for (const x of [d.item('L', i), d.item('R', i)]) {
+          if (x.form.t === 'std') continue;
+          const a = S.quadPlan(x, 'complete'),
+            b = S.quadPlan(x, 'root');
+          assert.deepEqual(a.steps.map((q) => `${q.id}:${q.slots}`), b.steps.map((q) => `${q.id}:${q.slots}`), x.eq);
+          assert.deepEqual(a.prelude, []);
+          for (const q of a.steps) assert.ok(S.judgeStep(q, q.answers[0]).ok && q.slots.every((sl) => q.tiles.some((tl) => tl.key === q.answers[0][sl])), `${x.eq} ${q.id}`);
+        }
+    }
+});
+
+test('Codex 2026-12-11：開平方的 √ 格放負數不算對；x²＝b 不用同除', () => {
+  const it = { key: '1,-10,0', eq: '(x-5)^2=25', kind: 'sqrt', shape: 'sq', type: 'complete', poly: [1, -10, 0], form: { t: 'sq', a: 1, b: -5, c: 25 }, answer: null, options: [], correct: 0 };
+  for (const m of ['complete', 'root']) {
+    const st = S.quadPlan(it, m).steps[1];
+    assert.equal(st.id, 'rt2');
+    assert.ok(S.judgeStep(st, st.answers[0]).ok);
+    const neg = st.tiles.find((t) => t.v === -5);
+    if (neg) assert.ok(!S.judgeStep(st, { ...st.answers[0], rt: neg.key }).ok, `${m}：5±(−5) 不該算對`);
+  }
+  const x1 = { key: '1,0,-26', eq: 'x^2=26', kind: 'sqrt', shape: 'ax2', type: 'complete', poly: [1, 0, -26], form: { t: 'ax2', a: 1, b: 26 }, answer: null, options: [], correct: 0 };
+  assert.deepEqual(S.quadPlan(x1, 'complete').steps.map((x) => x.id), ['rt2']);
+  const x2 = { ...x1, key: '2,0,-4', eq: '2x^2=4', poly: [2, 0, -4], form: { t: 'ax2', a: 2, b: 4 } };
+  assert.deepEqual(S.quadPlan(x2, 'complete').steps.map((x) => x.id), ['rt1', 'rt2']);
 });

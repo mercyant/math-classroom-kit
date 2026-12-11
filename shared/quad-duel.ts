@@ -761,7 +761,7 @@ export interface QuadMethods {
 }
 /**
  * 可行／最佳做法（老師 2026-12-10 的規則）：
- * - (px＋q)²＝r、ax²＝b → 開平方最佳；
+ * - (px＋q)²＝r、ax²＝b → 開平方、配方法都最佳（兩個都直接從原式開平方，老師 2026-12-11）；
  * - C＝0 → 提公因式最佳；完全平方式 → 乘法公式最佳；平方差 → 乘法公式、十字交乘都最佳；
  * - 判別式是完全平方數（可整係數分解）→ 十字交乘最佳；
  * - 不能整係數分解：a＝1 且 b 是偶數 → 配方法、公式解都最佳；其他 → 公式解最佳（配方法可行）。
@@ -783,7 +783,7 @@ export function quadMethods(item: Pick<QuadItem, 'poly' | 'form'>): QuadMethods 
   if (!sqForm) why.root = '題目不是「(　)²＝數」的形式';
   const shown = QUAD_METHODS.filter((m) => m !== 'root' || sqForm);
   const valid = shown.filter((m) => !why[m]);
-  const best: QuadMethod[] = sqForm ? ['root'] : C === 0 ? ['gcf'] : perfect ? ['special'] : diff ? ['special', 'cross'] : factorable ? ['cross'] : A === 1 && B % 2 === 0 ? ['complete', 'qf'] : ['qf'];
+  const best: QuadMethod[] = sqForm ? ['root', 'complete'] : C === 0 ? ['gcf'] : perfect ? ['special'] : diff ? ['special', 'cross'] : factorable ? ['cross'] : A === 1 && B % 2 === 0 ? ['complete', 'qf'] : ['qf'];
   return { shown, valid, best, why };
 }
 /** 左右配對用：可行的方法＋最佳做法一樣才算同一種 */
@@ -794,7 +794,9 @@ export function methodsKey(item: Pick<QuadItem, 'poly' | 'form'>): string {
   const D = B * B - 4 * A * C;
   // 判別式：負、0、完全平方數、要化簡的根式、已是最簡根式（公式解、配方法、開平方的步數與格數由這個決定）
   const disc = D < 0 ? 'n' : D === 0 ? 'z' : splitSquare(D)[1] === 1 ? 'q' : splitSquare(D)[0] > 1 ? 's' : 'r';
-  return `${m.shown.join(',')}|${m.valid.join(',')}|${m.best.join(',')}|${A === 1 ? 1 : 'a'}|${B === 0 ? 0 : 'b'}|${disc}`;
+  // ax²＝b：係數是 1 時開平方／配方法少一步「同除」
+  const ax1 = item.form.t === 'ax2' ? (item.form.a === 1 ? '|x1' : '|xa') : '';
+  return `${m.shown.join(',')}|${m.valid.join(',')}|${m.best.join(',')}|${A === 1 ? 1 : 'a'}|${B === 0 ? 0 : 'b'}|${disc}${ax1}`;
 }
 
 /**

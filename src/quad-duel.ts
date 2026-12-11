@@ -54,7 +54,6 @@ type Phase = 'setup' | 'countdown' | 'play' | 'paused' | 'over';
 const SIDES: QuadSide[] = ['L', 'R'];
 const minutes = (t: number) => (t % 60 === 0 ? `${t / 60} 分鐘` : `${t} 秒`);
 const randomSeed = () => (Date.now() ^ Math.floor(Math.random() * 2 ** 31)) >>> 0;
-const KIND_LABEL: Record<QuadItem['kind'], string> = { factor: '因式分解法', sqrt: '平方根', formula: '配方法／公式解' };
 const DRAG_START_PX = 8;
 /** 讀屏用：公式解各格的用途 */
 const SLOT_ROLE: Record<string, string> = {
@@ -161,6 +160,36 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
   const index: Record<QuadSide, number> = { L: 0, R: 0 };
   const score: Record<QuadSide, number> = { L: 0, R: 0 };
   const stars: Record<QuadSide, number> = { L: 0, R: 0 };
+  /**
+   * 兩邊同一題號拿到同題型、同組最佳做法的題。一邊答對時，若對手還沒對這一題選方法（停在選方法、或還在前面的題），
+   * 揭曉題型／最佳做法／★ 就等於把答案告訴對手（Codex 2026-12-11）。所以 ★ 先記在 starAt，等對手也選好這題的方法再算進畫面上的 ★。
+   */
+  const starAt: Record<QuadSide, number[]> = { L: [], R: [] };
+  const other = (s: QuadSide): QuadSide => (s === 'L' ? 'R' : 'L');
+  /** 這一邊已經「鎖定方法」的最後一題題號（停在選方法時算前一題） */
+  const reach = (s: QuadSide) => (st[s].stage === 'method' ? index[s] - 1 : index[s]);
+  const revealed = (s: QuadSide, i: number) => phase === 'over' || reach(other(s)) >= i;
+  /** 答對畫面還在、揭曉被延後的那一題（對手選好方法時補上揭曉） */
+  const waitReveal: Record<QuadSide, number> = { L: -1, R: -1 };
+  function paintStars() {
+    for (const s of SIDES) {
+      $(`[data-testid="qd-stars-${s}"]`).textContent = String(starAt[s].filter((i) => revealed(s, i)).length);
+      if (waitReveal[s] >= 0 && revealed(s, waitReveal[s])) {
+        if (st[s].stage === 'done' && index[s] === waitReveal[s]) revealFeedback(s);
+        waitReveal[s] = -1;
+      }
+    }
+  }
+  function revealFeedback(s: QuadSide) {
+    const S = st[s];
+    const best = S.methods!.best;
+    const star = best.includes(S.method!);
+    feedback(
+      s,
+      `<span class="qd-good">答對了！</span><span class="qd-best" data-testid="qd-best-${s}">題型：${esc(QUAD_TYPE_LABEL[S.item!.type])}　最佳做法 ★：${best.map((m) => esc(QUAD_METHOD_LABEL[m])).join('、')}${star ? '　<b data-testid="qd-star-got-' + s + '">＋1 ★</b>' : ''}</span>`,
+      'good',
+    );
+  }
   const misses: Record<QuadSide, number> = { L: 0, R: 0 };
   const st: Record<QuadSide, SideState> = { L: freshSide(), R: freshSide() };
   /** 凍結（選錯方法、步驟填錯、答案拖錯）：還剩幾毫秒、從什麼時候開始算、結束後做什麼（暫停時停住） */
@@ -228,6 +257,9 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     window.removeEventListener('hashchange', teardown);
     window.removeEventListener('pointerup', releaseCross, true);
     window.removeEventListener('pointercancel', releaseCross, true);
+    window.removeEventListener('resize', refit);
+    document.removeEventListener('fullscreenchange', refit);
+    cancelAnimationFrame(fitRaf);
     stopTimers();
     matcher.teardown();
   };
@@ -339,11 +371,79 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     const mine = !act || act === document.body || side(s).contains(act);
     const keep = act && body(s).contains(act) ? (act.dataset.tile ? `[data-tile="${CSS.escape(act.dataset.tile)}"]` : act.dataset.slot ? `[data-slot="${CSS.escape(act.dataset.slot)}"]` : act.dataset.method ? `[data-method="${act.dataset.method}"]` : null) : null;
     body(s).innerHTML = html;
+    fitStep(s);
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => refit());
     if (S.kb && mine) {
       const same = keep ? body(s).querySelector<HTMLElement>(`${keep}:not([disabled])`) : null;
       (same || body(s).querySelector<HTMLElement>('.qd-method:not([disabled]), .qd-tile:not([disabled])'))?.focus();
     }
   }
+
+  /**
+   * 計算過程的模板放不下半邊時自動縮小（老師 2026-12-11：1920×1080 大屏上公式解代入那一步右邊的 c 格子被截到）。
+   * 量模板的實際寬度 → 用 --qd-k 同比例縮小字與格子（不是 transform，格子的熱區跟著變、拖放照常）；
+   * 格子最小 44px（觸控熱區），縮到底還放不下就讓分子／根號內換行（qd-tight）再量一次。每次重畫與視窗大小改變都重算。
+   */
+  function fitStep(s: QuadSide) {
+    const stepEl = body(s).querySelector<HTMLElement>('.qd-step');
+    const tpl = stepEl?.querySelector<HTMLElement>('.qd-tpl');
+    if (!stepEl || !tpl) return fitHeight(s);
+    // 看不見（寬度 0）時不量，等看得見再量
+    if (!stepEl.clientWidth) return;
+    stepEl.classList.remove('qd-tight');
+    const avail = () => {
+      const cs = getComputedStyle(stepEl);
+      // 留 2% 不貼邊
+      return (stepEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.98;
+    };
+    const shrink = () => {
+      let k = 1;
+      stepEl.style.setProperty('--qd-k', '1');
+      for (let i = 0; i < 5; i++) {
+        const need = tpl.scrollWidth,
+          room = avail();
+        if (need <= room) return true;
+        k = Math.max(0.25, (k * room) / need - 0.01);
+        stepEl.style.setProperty('--qd-k', k.toFixed(3));
+      }
+      return tpl.scrollWidth <= avail();
+    };
+    if (!shrink()) {
+      stepEl.classList.add('qd-tight');
+      shrink();
+    }
+    stepEl.dataset.k = getComputedStyle(stepEl).getPropertyValue('--qd-k').trim() || '1';
+    fitHeight(s);
+  }
+  /**
+   * 高度不夠（例如 1280×720、有瀏覽器工具列的 1920×960，答案卡在最下面被切掉）：
+   * 先只留最後一行算式 → 答案卡縮小 → 再收起算式與步驟標題、答案卡再縮（卡片至少 44px 高）。
+   */
+  function fitHeight(s: QuadSide) {
+    const b = body(s);
+    b.classList.remove('qd-short1', 'qd-short2', 'qd-scroll');
+    b.style.setProperty('--qd-ak', '1');
+    const over = () => b.scrollHeight > b.clientHeight + 1;
+    if (!b.clientHeight || !over()) return;
+    b.classList.add('qd-short1');
+    if (!over()) return;
+    for (const k of [0.9, 0.85, 0.8, 0.75, 0.7, 0.65]) if (over()) b.style.setProperty('--qd-ak', String(k));
+    if (!over()) return;
+    b.classList.add('qd-short2');
+    for (const k of [0.6, 0.55, 0.5, 0.45, 0.4]) if (over()) b.style.setProperty('--qd-ak', String(k));
+    // 還是放不下（極矮的視窗）：讓這一邊可以上下捲動，答案卡一定點得到
+    if (over()) b.classList.add('qd-scroll');
+  }
+  let fitRaf = 0;
+  const refit = () => {
+    if (!alive()) return window.removeEventListener('resize', refit);
+    cancelAnimationFrame(fitRaf);
+    fitRaf = requestAnimationFrame(() => (alive() ? SIDES.forEach(fitStep) : teardown()));
+  };
+  // KaTeX 字型晚載入時字寬會變：載完再量一次
+  document.fonts?.ready.then(refit);
+  window.addEventListener('resize', refit);
+  document.addEventListener('fullscreenchange', refit);
 
   function dropCross(s: QuadSide) {
     const c = st[s].cross;
@@ -362,8 +462,11 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     S.methods = quadMethods(item);
     const el = side(s);
     el.dataset.index = String(index[s]);
-    el.dataset.shape = item.shape;
-    $(`[data-testid="qd-kind-${s}"]`).textContent = `第 ${index[s] + 1} 題・${KIND_LABEL[item.kind]}`;
+    queueMicrotask(paintStars);
+    // 題型、形狀只在測試模式掛（老師 2026-12-11：不能在畫面或 DOM 透露這題該用哪個方法）
+    if (testing) el.dataset.shape = item.shape;
+    else delete el.dataset.shape;
+    $(`[data-testid="qd-kind-${s}"]`).textContent = `第 ${index[s] + 1} 題`;
     $(`[data-testid="qd-eq-${s}"]`).innerHTML = tex(item.eq, true);
     feedback(s, '');
     renderSide(s);
@@ -386,6 +489,7 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     }
     S.method = m;
     S.plan = quadPlan(S.item!, m);
+    queueMicrotask(paintStars);
     S.lines = [...S.plan.prelude];
     feedback(s, '');
     if (S.plan.cross) {
@@ -502,17 +606,16 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     const best = S.methods!.best;
     const star = best.includes(S.method!);
     score[s]++;
-    if (star) stars[s]++;
+    if (star) (stars[s]++, starAt[s].push(index[s]));
     $(`[data-testid="qd-score-${s}"]`).textContent = String(score[s]);
-    $(`[data-testid="qd-stars-${s}"]`).textContent = String(stars[s]);
     S.stage = 'done';
     S.selected = null;
     renderSide(s);
-    feedback(
-      s,
-      `<span class="qd-good">答對了！</span><span class="qd-best" data-testid="qd-best-${s}">最佳做法 ★：${best.map((m) => esc(QUAD_METHOD_LABEL[m])).join('、')}${star ? '　<b data-testid="qd-star-got-' + s + '">＋1 ★</b>' : ''}</span>`,
-      'good',
-    );
+    paintStars();
+    if (!revealed(s, index[s])) {
+      waitReveal[s] = index[s];
+      feedback(s, `<span class="qd-good">答對了！</span><span class="qd-best" data-testid="qd-best-${s}">對手也選好方法後，再公布題型和 ★</span>`, 'good');
+    } else revealFeedback(s);
     armAdvance(s, round, QUAD_ADVANCE_MS);
   }
   /** 這一邊凍結 ms 毫秒（暫停時停住），結束後執行 then */
@@ -579,6 +682,8 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
       index[s] = 0;
       score[s] = 0;
       stars[s] = 0;
+      starAt[s] = [];
+      waitReveal[s] = -1;
       misses[s] = 0;
       $(`[data-testid="qd-score-${s}"]`).textContent = '0';
       $(`[data-testid="qd-stars-${s}"]`).textContent = '0';
@@ -626,6 +731,7 @@ export function renderQuadDuel(app: HTMLElement, route: string): void {
     stopTimers();
     paintClock();
     setPhase('over');
+    paintStars();
     const w = quadWinner(score, stars);
     root.dataset.winner = w;
     $('#qd-result').dataset.winner = w;

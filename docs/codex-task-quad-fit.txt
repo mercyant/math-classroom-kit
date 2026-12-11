@@ -1,0 +1,15 @@
+你是資深前端與數學教育軟體審查者。請用繁體中文審查這個 git worktree 目前「尚未 commit 的變更」（git diff，基準是 HEAD 485b64a），只讀不改。
+
+背景：國中數學「解一元二次方程式」大屏雙人對戰（左右各半邊，86 吋觸控大屏 1920×1080）。老師回報三件事，說明在 docs/REVIEW-2026-12-11-quad-fit.md：
+1. 公式解代入那一步一行五個格子，半邊放不下，最右邊 c 格子被截。修法：src/quad-duel.ts 的 fitStep() 量寬度，設 CSS 變數 --qd-k 縮小字和格子（src/quad.css），格子最小 44px，放不下再讓分子／根號內換行（qd-tight）；resize、fullscreenchange 重算。
+2. (px+q)²=r、ax²=b 這類題選「配方法」時直接從原式開平方（shared/quad-steps.ts quadPlan 的 complete 分支用 rootPlan），最佳做法變成 root 與 complete（shared/quad-duel.ts quadMethods）。
+3. 作答中不洩漏題型：題號只寫「第 N 題」，data-shape 只在 ?test=1 掛，答對後揭曉區才寫題型。
+
+請重點檢查：
+- fitStep 的量測與收斂是否正確（scrollWidth 與可用寬度、迭代、k 下限、qd-tight 的 fallback、在 display:none／凍結／暫停／倒數時呼叫是否安全、事件監聽是否在離開頁面時移除、requestAnimationFrame 取消）。是否有情況仍會被截或格子小於 44px？KaTeX 字型晚載入時會不會量錯（需不需要在 document.fonts.ready 後重算）？
+- 縮放後拖放命中、點選、鍵盤焦點是否仍正常。
+- 配方法直接開平方：quadMethods 的 best/valid、★ 判定、methodsKey 公平配對（兩邊同組最佳做法）、answers 與干擾磚（干擾磚不能也算對；equiv 判定）、c<0 無解、ax2 形式。是否有其他地方（例如 prelude、提示文字、測試 tests/quad-types.test.mjs 的最快秒數估計）需要跟著改？
+- 洩漏：DOM 文字、aria-label、data-* 是否還有地方在選方法前透露題型或最佳做法（例如 data-index、data-method、qd-lines、上方標籤、feedback、aria-live）。
+- 新 e2e（tests/e2e/quad-duel.spec.ts 最後三段）與單元測試（tests/quad-steps.test.mjs 最後一段）是否真的能抓到回歸，有沒有假陽性。
+
+輸出格式：先列「必須修（blocker）」，再列「建議修（should-fix）」，再列「可以不修（nit）」，每項附檔案與行號、具體情境與修法。沒有就寫「無」。

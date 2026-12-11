@@ -1,0 +1,10 @@
+你是資深前端與數學教育軟體審查者。請用繁體中文複審這個 git worktree 目前「尚未 commit 的變更」（git diff，基準 HEAD 485b64a），只讀不改。
+第 1 輪審查意見在 docs/CODEX-REVIEW-2026-12-11-quad-fit.md，背景在 docs/REVIEW-2026-12-11-quad-fit.md。這一輪已處理：
+- blocker 1（一邊答對會把最佳做法公布給對手）：src/quad-duel.ts 新增 starAt／reach／revealed／paintStars。對手還沒對同一題號選方法（停在選方法或在前面的題）時，答對只顯示「答對了！對手也選好方法後，再公布題型和 ★」，畫面上的 ★ 先不加；對手選方法、換題、比賽結束時重畫 ★。結算用真正的 stars。
+- blocker 2（√ 格放負數被判對）：rootPlan rt2 的 equiv 要求 v.rt > 0；單元測試的數學判準同步（主平方根要正）。
+- should-fix 1：fitStep 寬度 0 不量；document.fonts.ready 後重算；rAF 回呼檢查 alive()。
+- should-fix 3：x²＝b（a＝1）不用同除，直接 rt2；methodsKey 加 ax2 係數是不是 1，維持左右公平。
+- should-fix 4：e2e fitCheck 改量 .qd-body；新增「填到一半改變視窗大小」測試（含 elementFromPoint）；不洩漏測試改成右邊停在選方法、左邊答對時整個畫面不能出現「題型：」「最佳做法」，右邊選方法後左邊 ★ 才加。
+- 未處理：should-fix 2（375px 窄螢幕）— 這是大屏遊戲，最窄測到 1024 直式與 1280 寬；nit（頂部「題型」改名）未改。
+請確認以上修正正確、沒有引入新問題（尤其 ★ 延後公布的邏輯：同分比 ★ 的結算、暫停、時間到、再來一局重置、對手領先多題的情況、paintStars 在 queueMicrotask 中的時序），並找出仍存在的 blocker。
+輸出：「必須修（blocker）」「建議修（should-fix）」「可以不修（nit）」，附檔案行號；沒有就寫「無」。

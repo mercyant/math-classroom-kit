@@ -124,9 +124,18 @@ async function solveWith(page: Page, s: Side, m: Method, mode: Mode) {
   await solveWork(page, s, mode);
   await expect(page.getByTestId(`qd-score-${s}`)).toHaveText(String(before + 1));
   await expect(page.getByTestId(`qd-feedback-${s}`)).toContainText('答對了');
-  await expect(page.getByTestId(`qd-best-${s}`)).toContainText('最佳做法');
   const star = i.best.includes(m);
-  await expect(page.getByTestId(`qd-stars-${s}`)).toHaveText(String(starsBefore + (star ? 1 : 0)));
+  // 對手還沒選這一題的方法：題型、最佳做法、★ 都先不公布（Codex 2026-12-11）
+  const o = await info(page, s === 'L' ? 'R' : 'L');
+  const hidden = o.index < i.index || (o.index === i.index && o.stage === 'method');
+  if (hidden) {
+    await expect(page.getByTestId(`qd-best-${s}`)).toContainText('再公布');
+    await expect(page.getByTestId(`qd-best-${s}`)).not.toContainText('最佳做法');
+    await expect(page.getByTestId(`qd-stars-${s}`)).toHaveText(String(starsBefore));
+  } else {
+    await expect(page.getByTestId(`qd-best-${s}`)).toContainText('最佳做法');
+    await expect(page.getByTestId(`qd-stars-${s}`)).toHaveText(String(starsBefore + (star ? 1 : 0)));
+  }
   // 自動換下一題
   await expect(sideEl(page, s)).toHaveAttribute('data-index', String(i.index + 1), { timeout: 4000 });
   await expect(sideEl(page, s)).toHaveAttribute('data-stage', 'method');
@@ -538,5 +547,191 @@ test('quad duel: 題型複選 — 遊戲卡片勾選、全取消不能開始；�
   for (const t of TYPES) await expect(page.getByTestId(`qd-type-${t}`)).toHaveAttribute('aria-pressed', String(['gcf', 'special', 'cross'].includes(t)));
   await page.goto('/#/games/quad-duel?focus=formula&time=300&test=1');
   for (const t of TYPES) await expect(page.getByTestId(`qd-type-${t}`)).toHaveAttribute('aria-pressed', String(['complete', 'qf'].includes(t)));
+  expect(errors).toEqual([]);
+});
+
+// ---- 老師 2026-12-11 回報的三件事 ----
+
+/** 這一邊目前的模板：不能捲動溢出、每個格子／磚都在這一邊的作答面板內；回傳最小格子尺寸 */
+async function fitCheck(page: Page, s: Side) {
+  return sideEl(page, s).evaluate((side, s) => {
+    // 量會裁切的那一層（.qd-body 是 overflow: hidden）
+    const pad = side.querySelector(`[data-testid="qd-body-${s}"]`)!.getBoundingClientRect();
+    const bad: string[] = [];
+    const step = (side as HTMLElement).dataset.step;
+    for (const t of side.querySelectorAll<HTMLElement>('.qd-tpl')) if (t.scrollWidth > t.clientWidth) bad.push(`${step}: 模板 ${t.scrollWidth}>${t.clientWidth}`);
+    for (const e of side.querySelectorAll<HTMLElement>('.qd-tpl, .qd-slot, .qd-tile')) {
+      const b = e.getBoundingClientRect();
+      if (b.width && (b.left < pad.left - 0.5 || b.right > pad.right + 0.5 || b.top < pad.top - 0.5 || b.bottom > pad.bottom + 0.5)) bad.push(`${step}: ${e.className} 超出面板`);
+    }
+    const sl = [...side.querySelectorAll('.qd-slot')].map((e) => e.getBoundingClientRect());
+    return { bad, min: sl.length ? Math.min(...sl.map((b) => Math.min(b.width, b.height))) : Infinity };
+  }, s);
+}
+/** 選方法後一步一步填（最後一格先不填、量一次，再填完），每一步都量；mode＝drag 時用真的拖曳 */
+async function solveMeasured(page: Page, s: Side, m: Method, mode: Mode, out: string[]) {
+  await page.getByTestId(`qd-method-${s}-${m}`).click();
+  if (m === 'cross') await solveCross(page, s, mode);
+  for (let guard = 0; guard < 10; guard++) {
+    const i = await info(page, s);
+    if (i.stage === 'done') return;
+    const slots = await stepSlots(page, s);
+    for (const [k, { slot, ans }] of slots.entries()) {
+      if (k === slots.length - 1) {
+        const r = await fitCheck(page, s);
+        out.push(...r.bad.map((x) => `${m} ${x}`));
+        if (r.min < 44) out.push(`${m} ${i.step}: 格子只有 ${Math.round(r.min)}px`);
+      }
+      if (mode === 'drag') await drag(page, s, ans, slot);
+      else await tapPlace(page, s, ans, slot);
+    }
+    await expect.poll(async () => { const j = await info(page, s); return j.stage === 'done' || j.step !== i.step; }).toBe(true);
+  }
+}
+
+// 老師的大屏：86 吋 1920×1080（全螢幕／有瀏覽器工具列約 1920×960），另加常見尺寸與直式
+const VIEWS: [number, number][] = [[1920, 1080], [1920, 960], [1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [2560, 1440], [1024, 1366]];
+// 每組：網址參數、左右各用的方法（最寬的數字：兩位數負數）；x²＋12x＋32＝0 選公式解是老師回報的那一題
+const FIT_CASES: { q: string; L: Method; R: Method }[] = [
+  { q: 'types=cross&seed=67', L: 'qf', R: 'cross' },
+  { q: 'types=qf&seed=302', L: 'qf', R: 'complete' },
+  { q: 'types=complete&seed=206', L: 'complete', R: 'qf' },
+  { q: 'types=special&seed=2077', L: 'special', R: 'qf' },
+  { q: 'types=gcf&seed=9', L: 'gcf', R: 'complete' },
+  { q: 'types=complete&seed=5', L: 'complete', R: 'root' },
+];
+for (const [w, h] of VIEWS) {
+  test(`quad duel: ${w}×${h} 每個方法每一步的模板都完整在半邊內（格子 ≥ 44px），${w === 1920 && h === 1080 ? '用拖曳' : '用點選'}答對`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: h });
+    await login(page);
+    const out: string[] = [];
+    for (const c of FIT_CASES) {
+      await openAndStart(page, `${c.q}&time=420&freeze=800`);
+      if (c.q.endsWith('seed=67')) await expect(page.getByTestId('qd-eq-L')).toContainText('12');
+      const mode: Mode = w === 1920 && h === 1080 ? 'drag' : 'tap';
+      await solveMeasured(page, 'L', c.L, mode, out);
+      await solveMeasured(page, 'R', c.R, mode, out);
+      await expect(page.getByTestId('qd-score-L')).toHaveText('1');
+      await expect(page.getByTestId('qd-score-R')).toHaveText('1');
+    }
+    expect(out).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('quad duel: (px＋q)²＝r 選配方法直接開平方 — 沒有「兩邊同除以」，第一步 □x＋□＝±√□，能答對', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  await openAndStart(page, 'types=complete&seed=5&time=420&freeze=800');
+  await expect(page.getByTestId('qd-eq-L')).toContainText('4x');
+  expect((await info(page, 'L')).best).toEqual(['root', 'complete']);
+  await page.getByTestId('qd-method-R-root').click(); // 對手先選好方法，答對時才會公布 ★
+  await page.getByTestId('qd-method-L-complete').click();
+  await expect(sideEl(page, 'L')).toHaveAttribute('data-step', 'rt1');
+  await expect(page.getByTestId('qd-side-L')).not.toContainText('同除');
+  await expect(page.getByTestId('qd-step-L')).toContainText('兩邊開平方');
+  expect((await stepSlots(page, 'L')).map((x) => x.slot)).toEqual(['a', 'b', 'c']);
+  // 先放錯（−9 放進 b 格）→ 標紅
+  await tapPlace(page, 'L', 'n:4/1', 'a');
+  await tapPlace(page, 'L', 'n:9/1', 'b');
+  await tapPlace(page, 'L', 'n:11/1', 'c');
+  await expect(page.locator(slotSel('L', 'b'))).toHaveClass(/bad/);
+  await expect(sideEl(page, 'L')).not.toHaveClass(/qd-frozen/, { timeout: 4000 });
+  await drag(page, 'L', 'n:-9/1', 'b');
+  await expect(sideEl(page, 'L')).toHaveAttribute('data-step', 'rt2');
+  await solveWork(page, 'L', 'drag');
+  await expect(page.getByTestId('qd-score-L')).toHaveText('1');
+  await expect(page.getByTestId('qd-star-got-L')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('quad duel: 作答中不洩漏題型 — 只顯示「第 N 題」，DOM 文字與屬性不含題型／最佳做法；答對後才揭曉', async ({ page }) => {
+  const errors = watchErrors(page);
+  await login(page);
+  const LABELS = ['提公因式', '乘法公式', '十字交乘', '配方法', '公式解', '開平方', '平方根', '因式分解', '最佳做法'];
+  const KEYS = ['gcf', 'special', 'cross', 'complete', 'qf', 'root', 'sqrt', 'factor', 'formula', 'diff', 'square', 'scaled', 'common'];
+  for (const seed of [3, 67]) {
+    // 不帶 ?test=1：正式上課的樣子
+    await page.goto(`/#/games/quad-duel?seed=${seed}&time=420`);
+    await page.getByTestId('qd-start').click();
+    await expect(duel(page)).toHaveAttribute('data-phase', 'play', { timeout: 6000 });
+    for (const s of ['L', 'R'] as Side[]) {
+      await expect(page.getByTestId(`qd-kind-${s}`)).toHaveText('第 1 題');
+      const leak = await sideEl(page, s).evaluate((side, [labels, keys]) => {
+        const found: string[] = [];
+        const clone = side.cloneNode(true) as HTMLElement;
+        clone.querySelector('.qd-methods')?.remove(); // 方法按鈕本來就列出所有方法
+        for (const l of labels) if (clone.textContent!.includes(l)) found.push(`文字：${l}`);
+        for (const el of [clone, ...clone.querySelectorAll('*')])
+          for (const a of [...el.attributes]) {
+            if (['data-testid', 'class', 'id', 'style'].includes(a.name)) continue;
+            for (const l of labels) if (a.value.includes(l)) found.push(`${a.name}=${a.value}`);
+            if (/^data-(shape|kind|best|valid|type|ans)/.test(a.name)) found.push(`${a.name}=${a.value}`);
+            for (const k of keys) if (a.name.startsWith('data-') && a.value.split(/[,|-]/).includes(k)) found.push(`${a.name}=${a.value}`);
+          }
+        return found;
+      }, [LABELS, KEYS] as const);
+      expect(leak, `seed ${seed} ${s}`).toEqual([]);
+    }
+  }
+  // 答對後揭曉題型與最佳做法（用測試模式取得正解）
+  await openAndStart(page, 'types=cross&seed=67&time=420');
+  // 右邊還停在選方法：左邊答對時不能公布題型、最佳做法、★（整個畫面都不能出現）
+  await page.getByTestId('qd-method-L-cross').click();
+  await solveCross(page, 'L', 'tap');
+  await solveWork(page, 'L', 'tap');
+  await expect(page.getByTestId('qd-best-L')).toContainText('對手也選好方法後');
+  await expect(page.getByTestId('qd-stars-L')).toHaveText('0');
+  const whole = await duel(page).evaluate((el) => {
+    const c = el.cloneNode(true) as HTMLElement;
+    c.querySelectorAll('.qd-methods, #qd-setup, #qd-focus-tag').forEach((x) => x.remove());
+    return c.textContent!;
+  });
+  // 左邊自己的做法（方法標籤、算式）本來就在大屏上；不能多出「題型／最佳做法」的揭曉
+  expect(whole).not.toContain('題型：');
+  expect(whole).not.toContain('最佳做法');
+  // 右邊選好方法 → 左邊的 ★ 才算進去
+  await page.getByTestId('qd-method-R-qf').click();
+  await expect(page.getByTestId('qd-stars-L')).toHaveText('1');
+  // 左邊的答對畫面還在時，補上揭曉（答對畫面只停 1.2 秒，已經換題就不檢查）
+  const fb = await page.getByTestId('qd-feedback-L').textContent();
+  if ((await info(page, 'L')).index === 0 && fb?.includes('答對了')) expect(fb).toMatch(/題型：十字交乘.*最佳做法 ★：十字交乘/);
+  // 第 2 題：右邊先選方法，左邊答對才揭曉
+  await expect(sideEl(page, 'L')).toHaveAttribute('data-index', '1', { timeout: 4000 });
+  await solveWork(page, 'R', 'tap');
+  await expect(sideEl(page, 'R')).toHaveAttribute('data-index', '1', { timeout: 4000 });
+  await page.getByTestId('qd-method-R-qf').click();
+  await page.getByTestId('qd-method-L-qf').click();
+  await solveWork(page, 'L', 'tap');
+  await expect(page.getByTestId('qd-best-L')).toContainText(/題型：.+最佳做法 ★：/);
+  expect(errors).toEqual([]);
+});
+
+test('quad duel: 公式解代入填到一半時改變視窗大小，模板重新縮放、仍在半邊內，拖放照常', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await login(page);
+  await openAndStart(page, 'types=cross&seed=67&time=420');
+  await page.getByTestId('qd-method-L-qf').click();
+  const slots = await stepSlots(page, 'L');
+  await drag(page, 'L', slots[0].ans, slots[0].slot);
+  const last = slots[slots.length - 1];
+  const ks: string[] = [];
+  for (const [w, h] of [[1920, 1080], [1280, 720], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect.poll(async () => (await fitCheck(page, 'L')).bad).toEqual([]);
+    expect((await fitCheck(page, 'L')).min).toBeGreaterThanOrEqual(44);
+    ks.push((await page.getByTestId('qd-step-L').getAttribute('data-k'))!);
+    // 每次縮放後，最右邊的格子用 elementFromPoint 點得到
+    const c = await center(page, slotSel('L', last.slot));
+    expect(await page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('[data-slot]') as HTMLElement | null)?.dataset.slot, [c.x, c.y])).toBe(last.slot);
+  }
+  // 縮放值真的跟著視窗重算（不同尺寸不會全是同一個值）
+  expect(new Set(ks).size).toBeGreaterThan(1);
+  for (const x of slots.slice(1)) await drag(page, 'L', x.ans, x.slot);
+  await expect(sideEl(page, 'L')).not.toHaveAttribute('data-step', 'qf1');
   expect(errors).toEqual([]);
 });

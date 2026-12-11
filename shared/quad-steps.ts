@@ -333,7 +333,8 @@ function rootPlan(item: QuadItem, salt: string): QuadStep[] {
   if (item.form.t === 'ax2') {
     const { a, b } = item.form;
     const m = rat(b, a);
-    const steps = [step(salt, 'rt1', '兩邊同除以 x² 的係數', [T('x^2='), S('m')], { m: numTile(m) }, [n(b), n(b - a), n(a * b), numTile(rat(a, b)), numTile(neg(m))], `x^2=${ratTex(m)}`)];
+    // x²＝b（係數已經是 1）：不用同除，直接開平方
+    const steps: QuadStep[] = a === 1 && b > 0 ? [] : [step(salt, 'rt1', '兩邊同除以 x² 的係數', [T('x^2='), S('m')], { m: numTile(m) }, [n(b), n(b - a), n(a * b), numTile(rat(a, b)), numTile(neg(m))], `x^2=${ratTex(m)}`)];
     const mv = m.n / m.d;
     if (Number.isInteger(mv) && mv > 0)
       steps.push(step(salt, 'rt2', '兩邊開平方（化成最簡）', [T('x=\\pm'), S('r')], { r: sqrtTile(mv) }, [n(mv), n(Math.floor(mv / 2) || 2), sqrtTile(b), surd(1, mv + 1 === 4 ? 6 : mv + 1), n(mv * 2)], `x=\\pm${sqrtTile(mv).tex}`));
@@ -344,7 +345,7 @@ function rootPlan(item: QuadItem, salt: string): QuadStep[] {
   if (c < 0) return [step(salt, 'rt9', '平方不會是負數', [T(`(${lin(a, b)})^2=${c}\\text{，所以方程式 }`), S('w')], { w: NO }, [TWO, DBL], `\\text{平方不會是負數，無解}`)];
   const segs: StepSeg[] = [...coefSegs('a', a), T('+'), S('b', true), T('=\\pm'), { sqrt: [S('c')] }];
   const right: Record<string, Omit<QuadTile, 'id'>> = a === 1 ? { b: n(b), c: n(c) } : { a: n(a), b: n(b), c: n(c) };
-  const steps = [step(salt, 'rt1', '兩邊開平方', segs, right, [n(-b), n(c * c), n(-c), n(a * a), n(b * b)], `${lin(a, b)}=\\pm\\sqrt{${c}}`)];
+  const steps = [step(salt, 'rt1', '兩邊開平方', segs, right, [n(-b), n(-c), n(a * a), n(c * c), n(b * b)], `${lin(a, b)}=\\pm\\sqrt{${c}}`)];
   const rt = sqrtTile(c);
   const top: StepSeg[] = [S('nb'), T('\\pm'), S('rt')];
   const segs2: StepSeg[] = a === 1 ? [T('x='), ...top] : [T('x='), { frac: [top, [S('den')]] }];
@@ -352,7 +353,7 @@ function rootPlan(item: QuadItem, salt: string): QuadStep[] {
   const [s0, r0] = splitSquare(c);
   steps.push(
     step(salt, 'rt2', '移項，√ 化成最簡', segs2, right2, [n(b), n(c), surd(1, c === 2 ? 3 : 2), n(2 * a), n(a * a), r0 === 1 ? n(s0 + 1) : surd(s0 + 1, r0)].filter((t) => t.key !== rt.key), `x=${a === 1 ? '' : '\\frac{'}${-b}\\pm${rt.tex}${a === 1 ? '' : `}{${a}}`}`, {
-      equiv: (v) => (v.den ?? 1) !== 0 && v.rt !== 0 && sameRoots([(v.nb - v.rt) / (v.den ?? 1), (v.nb + v.rt) / (v.den ?? 1)], ...workPoly(item.poly)),
+      equiv: (v) => (v.den ?? 1) !== 0 && v.rt > 0 && sameRoots([(v.nb - v.rt) / (v.den ?? 1), (v.nb + v.rt) / (v.den ?? 1)], ...workPoly(item.poly)),
     }),
   );
   return steps;
@@ -391,6 +392,8 @@ export function quadPlan(item: QuadItem, method: QuadMethod): QuadPlan {
       return { method, prelude: prelude(item, true), steps: [], cross: crossItemFor(strHash(salt), p, q, r, s), crossDone: `(${lin(p, q)})(${lin(r, s)})=0` };
     }
     case 'complete': {
+      // 題目已經是「(px＋q)²＝r」或「ax²＝b」：配方法就直接從原式開平方，不再同除、展開、重新配方（老師 2026-12-11）
+      if (item.form.t === 'sq' || item.form.t === 'ax2') return { method, prelude: [], steps: rootPlan(item, salt) };
       const { pre, steps } = completePlan(item, salt);
       return { method, prelude: [...prelude(item, true), ...pre], steps };
     }
