@@ -5,14 +5,14 @@
  * 題型（kind）：
  *   factor  因式分解法（4-1）：十字交乘、提公因式（含 ax²＝kx 不可同除 x）、完全平方（重根）、平方差、首項不為 1
  *   sqrt    平方根解法（4-2(1)）：ax²＝b、(x＋p)²＝q、(ax＋b)²＝c，含右邊為負（無解）
- *   formula 配方法／公式解（4-2(2)～(6)）：無理根、首項不為 1、重根、無解
- * 重點（老師選，QUAD_FOCUS）：factor＝因式分解法（4-1）；formula＝配方法／公式解（4-2，含平方根解法）；mix＝兩類都出。
+ *   formula 配方法／公式解（4-2(2)～(6)）：無理根、首項不為 1、無解（重根題由「乘法公式」的完全平方出）
+ * 題型（老師複選，QUAD_TYPES）：提公因式、乘法公式、十字交乘、配方法、公式解；題型＝這題的最佳做法（quadTypesOf）。
  * 每題另有「可行的方法」與「最佳做法」（quadMethods）。
  * 干擾選項都是常見錯誤：根的正負號、漏掉 ±、漏掉 x＝0、忘了開平方、公式解分母寫 a、判別式 b²＋4ac……
  * 每題保證四個選項的解集合互不相同，而且只有一個是正確的（單元測試逐題代回驗證，防「多重正解」）。
  *
- * 公平：第 i 題左右兩邊同一個重點、同一種題型（shape），但數字不同；整局（兩邊合起來）同一個方程式不重複出現。
- * 可重現：同一個 seed、同一個重點一定得到同一串題目（?seed=）。
+ * 公平：第 i 題左右兩邊同一個題型、同一種式子樣子（shape），但數字不同；整局（兩邊合起來）同一個方程式不重複出現。
+ * 可重現：同一個 seed、同一組題型一定得到同一串題目（?seed=）。
  */
 
 /* ───────────── 數 ───────────── */
@@ -195,56 +195,73 @@ function linTex(p: number, q: number): string {
   return polyTex(0, p, q);
 }
 
-/* ───────────── 重點與題型 ───────────── */
+/* ───────────── 題型（老師複選）與重點（舊網址） ───────────── */
 export type QuadKind = 'factor' | 'sqrt' | 'formula';
-export type QuadFocusId = QuadKind | 'mix';
-export interface QuadFocus {
-  id: QuadFocusId;
-  label: string;
-  /** 一行例子（LaTeX） */
-  example: string;
-  /** 課本小節 */
-  unit: string;
-  note?: string;
+/**
+ * 題型＝這題的最佳做法（老師 2026-12-11：五種解法可以任意複選）。
+ * 最佳做法有兩個的題（平方差：乘法公式＋十字交乘；a＝1、b 偶數的不能分解題：配方法＋公式解）兩個題型都會出；
+ * 開平方型（(x＋p)²＝q、ax²＝b，最佳做法是「開平方」）歸在配方法底下。
+ */
+export type QuadType = 'gcf' | 'special' | 'cross' | 'complete' | 'qf';
+export const QUAD_TYPES: QuadType[] = ['gcf', 'special', 'cross', 'complete', 'qf'];
+export const QUAD_TYPE_LABEL: Record<QuadType, string> = { gcf: '提公因式', special: '乘法公式', cross: '十字交乘', complete: '配方法', qf: '公式解' };
+/** 按鈕上的一行例子（LaTeX）與說明 */
+export const QUAD_TYPE_INFO: Record<QuadType, { example: string; note: string }> = {
+  gcf: { example: '3x^2-12x=0', note: '常數項是 0' },
+  special: { example: 'x^2-6x+9=0', note: '完全平方式、平方差' },
+  cross: { example: '2x^2+7x+6=0', note: '整係數分解' },
+  complete: { example: '(x-3)^2=5', note: '含開平方、無解' },
+  qf: { example: '2x^2+3x-1=0', note: '無理根、無解' },
+};
+export const isQuadType = (x: unknown): x is QuadType => typeof x === 'string' && (QUAD_TYPES as string[]).includes(x);
+/** 依 QUAD_TYPES 的順序、去重；空的就回傳空陣列 */
+export function normTypes(xs: readonly unknown[]): QuadType[] {
+  return QUAD_TYPES.filter((t) => xs.includes(t));
 }
-export const QUAD_FOCUS: QuadFocus[] = [
-  { id: 'factor', label: '因式分解法', example: 'x^2-x-6=0', unit: '4-1', note: '提公因式、乘法公式、十字交乘' },
-  { id: 'formula', label: '配方法／公式解', example: '2x^2+3x-1=0', unit: '4-2', note: '含開平方、重根、無解' },
-  { id: 'mix', label: '混合', example: '', unit: '4-1～4-2', note: '兩類隨機出現' },
-];
-/** 各重點會出的題型種類（kind） */
-const FOCUS_KINDS: Record<QuadFocusId, QuadKind[]> = { factor: ['factor'], sqrt: ['sqrt', 'formula'], formula: ['sqrt', 'formula'], mix: ['factor', 'sqrt', 'formula'] };
-export const QUAD_FOCUS_IDS = QUAD_FOCUS.map((f) => f.id);
-export const isQuadFocus = (x: unknown): x is QuadFocusId => typeof x === 'string' && (QUAD_FOCUS_IDS as string[]).includes(x);
-export const quadFocusById = (id: QuadFocusId) => QUAD_FOCUS.find((f) => f.id === id)!;
 
-/** 各重點的題型（同一個題型＝同樣的步驟與難度；兩邊第 i 題同一個題型）與出現權重 */
-const SHAPES: Record<QuadKind, [string, number][]> = {
-  factor: [
-    ['trinomial', 4],
-    ['common0', 2],
-    ['commonEq', 2],
-    ['square', 2],
-    ['diff', 2],
-    ['nonmonic', 3],
+/** 舊的「重點」（?focus=，2026-12-11 以前的網址）→ 題型組合 */
+export type QuadFocusId = 'factor' | 'formula' | 'mix';
+export const QUAD_FOCUS_IDS: QuadFocusId[] = ['factor', 'formula', 'mix'];
+export const QUAD_FOCUS_TYPES: Record<QuadFocusId, QuadType[]> = { factor: ['gcf', 'special', 'cross'], formula: ['complete', 'qf'], mix: [...QUAD_TYPES] };
+export const isQuadFocus = (x: unknown): x is QuadFocusId => typeof x === 'string' && (QUAD_FOCUS_IDS as string[]).includes(x);
+
+/** 各題型會出的式子樣子（kind/shape）與出現權重；出題時再確認「最佳做法」真的包含這個題型 */
+const TYPE_SHAPES: Record<QuadType, [[QuadKind, string], number][]> = {
+  gcf: [
+    [['factor', 'common0'], 3],
+    [['factor', 'commonEq'], 2],
   ],
-  sqrt: [
-    ['ax2', 3],
-    ['ax2-irr', 2],
-    ['shift', 3],
-    ['shift-irr', 3],
-    ['scaled', 2],
-    ['scaled-irr', 1],
-    ['sqrt-none', 1],
+  special: [
+    [['factor', 'square'], 3],
+    [['factor', 'diff'], 2],
   ],
-  formula: [
-    ['irr1', 4],
-    ['irrA', 4],
-    ['f-double', 1],
-    ['f-none', 1],
+  cross: [
+    [['factor', 'trinomial'], 4],
+    [['factor', 'nonmonic'], 3],
+    [['factor', 'diff'], 1],
+  ],
+  complete: [
+    [['sqrt', 'ax2'], 2],
+    [['sqrt', 'ax2-irr'], 1],
+    [['sqrt', 'shift'], 2],
+    [['sqrt', 'shift-irr'], 2],
+    [['sqrt', 'scaled'], 1],
+    [['sqrt', 'scaled-irr'], 1],
+    [['sqrt', 'sqrt-none'], 1],
+    [['formula', 'c-irr'], 4],
+    [['formula', 'c-none'], 1],
+  ],
+  qf: [
+    [['formula', 'irr1'], 3],
+    [['formula', 'irrA'], 5],
+    [['formula', 'f-none'], 1],
   ],
 };
-export const QUAD_SHAPES = SHAPES;
+export const QUAD_TYPE_SHAPES = TYPE_SHAPES;
+/** 一題的最佳做法屬於哪些題型（開平方算配方法） */
+export function quadTypesOf(item: Pick<QuadItem, 'poly' | 'form'>): QuadType[] {
+  return normTypes(quadMethods(item).best.map((m) => (m === 'root' ? 'complete' : m)));
+}
 
 /**
  * 題目寫出來的樣子：std＝Ax²＋Bx＋C＝0；move＝ax²＝kx（要先移項）；ax2＝ax²＝b；sq＝(ax＋b)²＝c（可以開平方）
@@ -258,6 +275,8 @@ export interface QuadItem {
   eq: string;
   kind: QuadKind;
   shape: string;
+  /** 這一對題目出的題型（最佳做法一定包含它） */
+  type: QuadType;
   /** 和題目同解的 Ax²＋Bx＋C＝0（A ≠ 0） */
   poly: [number, number, number];
   form: QuadForm;
@@ -341,29 +360,29 @@ function rawItem(kind: QuadKind, shape: string, rng: Rng): Raw | null {
       }
       case 'common0': {
         // ax²＋bx＝0 → x(ax＋b)＝0
-        const a = ri(rng, 1, 5),
-          b = nz(rng, -12, 12);
+        const a = ri(rng, 1, 7),
+          b = nz(rng, -24, 24);
         const root = rat(-b, a);
         return { eq: `${polyTex(a, b, 0)}=0`, poly: [a, b, 0], answer: two(rat(0), root), wrong: [one(-b, 0, 0, a), two(rat(0), rat(b, a)), two(rat(0), rat(-a, b))] };
       }
       case 'commonEq': {
         // ax²＝kx：不可兩邊同除 x（會漏掉 x＝0）
-        const a = ri(rng, 1, 5),
-          k = nz(rng, -12, 12);
+        const a = ri(rng, 1, 7),
+          k = nz(rng, -24, 24);
         return { eq: `${polyTex(a, 0, 0)}=${polyTex(0, k, 0)}`, poly: [a, -k, 0], form: { t: 'move' }, answer: two(rat(0), rat(k, a)), wrong: [one(k, 0, 0, a), two(rat(0), rat(-k, a)), two(rat(0), rat(a, k))] };
       }
       case 'square': {
-        // (px－q)²＝0 展開；p＝1～3
-        const p = ri(rng, 1, 3),
-          q = nz(rng, -9, 9);
+        // (px－q)²＝0 展開；p＝1～5，q 到 ±15（p ≥ 4 時到 ±12）
+        const p = ri(rng, 1, 5),
+          q = nz(rng, p >= 4 ? -12 : -15, p >= 4 ? 12 : 15);
         if (gcd(p, q) !== 1) return null;
         const r = rat(q, p);
         return { eq: `${polyTex(p * p, -2 * p * q, q * q)}=0`, poly: [p * p, -2 * p * q, q * q], answer: double(r), wrong: [double(rat(-q, p)), two(rat(-q, p), r), double(rat(2 * q, p)), double(rat(q))] };
       }
       case 'diff': {
         // kx²－m²＝0，k 是平方數 s²
-        const s = ri(rng, 1, 4),
-          m = ri(rng, 1, 13);
+        const s = ri(rng, 1, 6),
+          m = ri(rng, 1, 20);
         if (gcd(s, m) !== 1 || (s === 1 && m === 1)) return null;
         const k = s * s;
         return { eq: `${polyTex(k, 0, -m * m)}=0`, poly: [k, 0, -m * m], answer: two(rat(-m, s), rat(m, s)), wrong: [one(m, 0, 0, s), two(rat(-m * m, k), rat(m * m, k)), NONE] };
@@ -454,12 +473,20 @@ function rawItem(kind: QuadKind, shape: string, rng: Rng): Raw | null {
         if (D <= 0 || isSquare(D) || gcd(gcd(A, B), C) !== 1) return null;
         return formulaRaw(`${polyTex(A, B, C)}=0`, A, B, C);
       }
-      case 'f-double': {
-        // (px＋q)² 展開，p＝1～3
-        const p = ri(rng, 1, 3),
-          q = nz(rng, -7, 7);
-        if (gcd(p, q) !== 1) return null;
-        return formulaRaw(`${polyTex(p * p, 2 * p * q, q * q)}=0`, p * p, 2 * p * q, q * q);
+      case 'c-irr': {
+        // a＝1、b 是偶數、不能整係數分解：配方法和公式解都是最佳做法
+        const k = nz(rng, -7, 7),
+          C = nz(rng, -15, 15);
+        const D = 4 * (k * k - C);
+        if (D <= 0 || isSquare(D)) return null;
+        return formulaRaw(`${polyTex(1, 2 * k, C)}=0`, 1, 2 * k, C);
+      }
+      case 'c-none': {
+        // a＝1、b 是偶數、判別式小於 0（配方後右邊是負數）
+        const k = ri(rng, -6, 6),
+          C = ri(rng, 1, 20);
+        if (k * k - C >= 0) return null;
+        return formulaRaw(`${polyTex(1, 2 * k, C)}=0`, 1, 2 * k, C);
       }
       case 'f-none': {
         const A = ri(rng, 1, 4),
@@ -492,11 +519,20 @@ function nudged(a: QuadAnswer, step: number): QuadAnswer {
 }
 
 /** 第 index 題（兩邊同一個題型）；side 0＝左、1＝右；attempt 給「重複了再換一題」用 */
-function makeItem(seed: number, kind: QuadKind, shape: string, side: number, index: number, attempt: number): QuadItem {
+function makeItem(seed: number, type: QuadType, kind: QuadKind, shape: string, side: number, index: number, attempt: number): QuadItem {
   const rng = mulberry32(hash(seed, 0x51ad, index, side, attempt));
   let raw: Raw | null = null;
-  for (let i = 0; i < 400 && !raw; i++) raw = rawItem(kind, shape, rng);
+  // 最佳做法一定要包含這個題型（例：公式解題型的 irr1 可以是 b 偶數；配方法題型不收 b 奇數）
+  const fits = (r: Raw | null) => r !== null && quadTypesOf({ poly: r.poly, form: r.form ?? { t: 'std' } }).includes(type);
+  for (let i = 0; i < 400 && !raw; i++) {
+    const r = rawItem(kind, shape, rng);
+    if (fits(r)) raw = r;
+  }
   if (!raw) throw new Error(`出不了題：${kind}/${shape}`);
+  return finishItem(raw, rng, type, kind, shape);
+}
+/** Raw → 一題：補足四個選項（常見錯誤優先）、洗牌 */
+function finishItem(raw: Raw, rng: Rng, type: QuadType, kind: QuadKind, shape: string): QuadItem {
   const key = answerKey(raw.answer);
   const picked: QuadAnswer[] = [];
   const seen = new Set([key]);
@@ -515,7 +551,7 @@ function makeItem(seed: number, kind: QuadKind, shape: string, side: number, ind
     const j = Math.floor(rng() * (i + 1));
     [options[i], options[j]] = [options[j], options[i]];
   }
-  return { key: polyKey(raw.poly), eq: raw.eq, kind, shape, poly: raw.poly, form: raw.form ?? { t: 'std' }, answer: raw.answer, options, correct: options.findIndex((o) => answerKey(o) === key) };
+  return { key: polyKey(raw.poly), eq: raw.eq, kind, shape, type, poly: raw.poly, form: raw.form ?? { t: 'std' }, answer: raw.answer, options, correct: options.findIndex((o) => answerKey(o) === key) };
 }
 /** 移項成 Ax²＋Bx＋C＝0、約去公因數、首項化正：x²＝81 與 6x²＝486 是同一個 key（同一題） */
 export function polyKey([A, B, C]: [number, number, number]): string {
@@ -523,16 +559,23 @@ export function polyKey([A, B, C]: [number, number, number]): string {
   return `${A / g},${B / g},${C / g}`.replace(/-0\b/g, '0');
 }
 
-/** 第 index 題的重點：單一重點固定；混合依 seed 決定（兩邊同一串） */
-export function quadKindAt(focus: QuadFocusId, seed: number, index: number): QuadKind {
-  const kinds = FOCUS_KINDS[focus];
-  if (kinds.length === 1) return kinds[0];
-  return kinds[(mulberry32(hash(seed, 0x6d1c, index))() * kinds.length) | 0];
+/** 第 index 題的題型：選到的題型一輪一輪出，每一輪依 seed 洗牌（兩邊同一串；各題型出現次數差不超過 1） */
+export function quadTypeAt(types: readonly QuadType[], seed: number, index: number): QuadType {
+  const k = types.length;
+  const round = Math.floor(index / k);
+  const order = [...types];
+  const rng = mulberry32(hash(seed, 0x6d1c, round));
+  for (let i = k - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order[index % k];
 }
-/** 第 index 題的題型（兩邊同一個） */
-export function quadShapeAt(focus: QuadFocusId, seed: number, index: number): [QuadKind, string] {
-  const kind = quadKindAt(focus, seed, index);
-  return [kind, weighted(mulberry32(hash(seed, 0x5ea9, index)), SHAPES[kind])];
+/** 第 index 題的題型與式子樣子（兩邊同一個） */
+export function quadShapeAt(types: readonly QuadType[], seed: number, index: number): [QuadType, QuadKind, string] {
+  const type = quadTypeAt(types, seed, index);
+  const [kind, shape] = weighted(mulberry32(hash(seed, 0x5ea9, index)), TYPE_SHAPES[type]);
+  return [type, kind, shape];
 }
 
 export type QuadSide = 'L' | 'R';
@@ -543,40 +586,112 @@ export interface QuadDeck {
  * 一局的題目：依序產生第 0、1、2…對；同一個方程式整局（兩邊合起來）只出一次。
  * 「同一題」用 polyKey 判斷（約分後的係數），所以 x²＝81 與 6x²＝486 算重複。
  * 同一對的左右兩題解也不能相同（避免看對方的答案；兩邊都是「無解」題型時例外），可行的方法與最佳做法要一樣。
- * 指定題型湊不出新題時，兩邊一起改用同一重點的其他題型（仍同題型）；題池用完（約 400 對以後，只有測試掛勾的超長局到得了）才允許和先前的題目重複，但左右仍不同題、不同解。
+ * 指定的式子樣子湊不出新題時，兩邊一起改用同一題型的其他樣子；題池用完（題型越少越早，見 docs/REVIEW-2026-12-11-quad-types.md 的題數統計）
+ * 才允許和先前的題目重複，但左右仍不同題、不同解，而且仍是選到的題型。
+ * sel：題型（複選）或舊的重點 id。
  */
-export function quadDeck(seed: number, focus: QuadFocusId): QuadDeck {
+/** 一個式子樣子的所有不重複題（polyKey 去重、依 key 排序；固定亂數抽 CANDIDATE_DRAWS 次，同一份程式結果固定）。只在題池快用完時才建（lazy、全域快取） */
+const CANDIDATE_DRAWS = 60_000;
+interface Cand {
+  raw: Raw;
+  key: string;
+  ans: string;
+  mk: string;
+}
+const candCache = new Map<string, Cand[]>();
+export function quadCandidates(type: QuadType, kind: QuadKind, shape: string): Cand[] {
+  const id = `${type}/${kind}/${shape}`;
+  let list = candCache.get(id);
+  if (!list) {
+    const rng = mulberry32(hash(0xca9d, type.length, kind.length, shape.length, shape.charCodeAt(0), shape.charCodeAt(shape.length - 1)));
+    const byKey = new Map<string, Cand>();
+    for (let i = 0; i < CANDIDATE_DRAWS; i++) {
+      const r = rawItem(kind, shape, rng);
+      if (!r) continue;
+      const it = { poly: r.poly, form: r.form ?? ({ t: 'std' } as QuadForm) };
+      const key = polyKey(r.poly);
+      if (byKey.has(key) || !quadTypesOf(it).includes(type)) continue;
+      byKey.set(key, { raw: r, key, ans: answerKey(r.answer), mk: methodsKey(it) });
+    }
+    list = [...byKey.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    candCache.set(id, list);
+  }
+  return list;
+}
+
+export function quadDeck(seed: number, sel: QuadFocusId | readonly QuadType[]): QuadDeck {
+  const types = typeof sel === 'string' ? (QUAD_FOCUS_TYPES[sel] ?? []) : normTypes(sel);
+  if (!types.length) throw new Error('至少要選一種題型');
   const pairs: [QuadItem, QuadItem][] = [];
   const used = new Set<string>();
+  /** 已確定沒有新配對的題型（已用的題只會變多，所以之後排到它就直接放寬，不再白找） */
+  const exhausted = new Set<QuadType>();
   const next = () => {
     const index = pairs.length;
-    const [kind, first] = quadShapeAt(focus, seed, index);
-    const shapes = [first, ...SHAPES[kind].map(([s]) => s).filter((s) => s !== first)];
+    const [type, kind0, shape0] = quadShapeAt(types, seed, index);
+    const shapes: [QuadKind, string][] = [[kind0, shape0], ...TYPE_SHAPES[type].map(([ks]) => ks).filter(([k, s]) => k !== kind0 || s !== shape0)];
     /** strict：整局不重複＋左右不同解；不 strict：只保證左右不同題、不同解 */
-    const pick = (shape: string, side: number, avoid: QuadItem | null, tries: number, strict: boolean) => {
+    const bad = (it: QuadItem, avoid: QuadItem | null, strict: boolean) =>
+      (strict && used.has(it.key)) ||
       // 左右：不同題、不同解（無解例外）、而且「可行的方法」與「最佳做法」一樣（公平）
-      const bad = (it: QuadItem) =>
-        (strict && used.has(it.key)) ||
-        (avoid !== null && (it.key === avoid.key || (it.answer.t !== 'none' && answerKey(it.answer) === answerKey(avoid.answer)) || methodsKey(it) !== methodsKey(avoid)));
-      for (let attempt = 0; attempt < tries; attempt++) {
-        const it = makeItem(seed, kind, shape, side, index, attempt);
-        if (!bad(it)) return it;
+      (avoid !== null && (it.key === avoid.key || (it.answer.t !== 'none' && answerKey(it.answer) === answerKey(avoid.answer)) || methodsKey(it) !== methodsKey(avoid)));
+    /**
+     * 找一對：左題依序試 tries 次；每個可用的左題，右題試 rTries 次。
+     * 左題找不到搭檔就換下一個左題（Codex：題池快用完時，第一個左題那一組可能已沒有新右題，但別組還有）。
+     */
+    const pickPair = ([kind, shape]: [QuadKind, string], tries: number, rTries: number, strict: boolean): [QuadItem, QuadItem] | null => {
+      const seenL = new Set<string>();
+      for (let a = 0; a < tries; a++) {
+        const L = makeItem(seed, type, kind, shape, 0, index, a);
+        if (bad(L, null, strict) || seenL.has(L.key)) continue;
+        seenL.add(L.key);
+        for (let b = 0; b < rTries; b++) {
+          const R = makeItem(seed, type, kind, shape, 1, index, b);
+          if (!bad(R, L, strict)) return [L, R];
+        }
       }
       return null;
     };
-    // 先 60 次（同 seed 可重現、快），不夠再 400 次；都不行才放寬「整局不重複」（只有測試掛勾的超長局到得了，約 400 對以後）
-    for (const [tries, strict] of [[60, true], [400, true], [400, false]] as const)
-      for (const shape of shapes) {
-        const L = pick(shape, 0, null, tries, strict);
-        const R = L && pick(shape, 1, L, tries, strict);
-        if (L && R) {
-          used.add(L.key);
-          used.add(R.key);
-          pairs.push([L, R]);
-          return;
-        }
+    /**
+     * 窮舉（Codex 複審：隨機試 400 次可能剛好抽不到剩下的題）：在這個式子樣子的候選清單裡，
+     * 依 seed 洗牌後找第一組「都沒出過、不同題、不同解、同一組方法」的左右題。
+     */
+    const exhaustivePair = ([kind, shape]: [QuadKind, string]): [QuadItem, QuadItem] | null => {
+      const rng = mulberry32(hash(seed, 0xe7a1, index));
+      const free = quadCandidates(type, kind, shape).filter((c) => !used.has(c.key));
+      for (let i = free.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [free[i], free[j]] = [free[j], free[i]];
       }
-    throw new Error(`出不了題：${kind}`);
+      for (const l of free)
+        for (const r of free)
+          if (r.key !== l.key && r.mk === l.mk && (l.raw.answer.t === 'none' || r.ans !== l.ans))
+            return [finishItem(l.raw, rng, type, kind, shape), finishItem(r.raw, rng, type, kind, shape)];
+      return null;
+    };
+    const take = ([L, R]: [QuadItem, QuadItem]) => {
+      used.add(L.key);
+      used.add(R.key);
+      pairs.push([L, R]);
+    };
+    if (!exhausted.has(type)) {
+      // 先少量（同 seed 可重現、快），不夠再多試，再窮舉候選清單；都沒有才放寬「整局不重複」
+      for (const [tries, rTries] of [[60, 60], [400, 400]] as const)
+        for (const ks of shapes) {
+          const pair = pickPair(ks, tries, rTries, true);
+          if (pair) return take(pair);
+        }
+      for (const ks of shapes) {
+        const pair = exhaustivePair(ks);
+        if (pair) return take(pair);
+      }
+      exhausted.add(type);
+    }
+    for (const ks of shapes) {
+      const pair = pickPair(ks, 400, 400, false);
+      if (pair) return take(pair);
+    }
+    throw new Error(`出不了題：${type}`);
   };
   return {
     item(side, index) {
@@ -593,20 +708,27 @@ export const QUAD_DUEL_DEFAULT_TIME = 300;
 export const QUAD_WRONG_FREEZE_MS = 3000;
 /** 計算過程填錯：凍結幾毫秒，之後可以修改（不換題） */
 export const QUAD_STEP_FREEZE_MS = 2500;
-/** 答對後停多久換下一題（顯示「最佳做法 ★」）；也是每題最少要花的時間：420 秒 ÷ 1.2 秒 ＝ 350 題，在整局不重複驗證過的 400 對以內 */
+/** 答對後停多久換下一題（顯示「最佳做法 ★」）；整局不重複的題量見 docs/REVIEW-2026-12-11-quad-types.md（依題型而定） */
 export const QUAD_ADVANCE_MS = 1200;
 
 export interface QuadDuelSettings {
-  focus: QuadFocusId;
+  /** 選到的題型（至少一種，依 QUAD_TYPES 的順序） */
+  types: QuadType[];
   time: number;
   seed: number | null;
   /** 測試用：答錯凍結毫秒（只有 test=1 才有） */
   freeze: number | null;
 }
-/** 網址參數 → 設定：focus（預設 factor；舊的 sqrt＝formula）、time（180／300／420；test=1 時可 1～420，不超過正式最長局）、seed、freeze（test=1 才有，所有凍結都用它） */
+/**
+ * 網址參數 → 設定：types＝逗號分隔的題型（gcf,special,cross,complete,qf；預設五種全選；不認得的略過，全都不認得當全選）；
+ * 沒有 types 時看舊的 focus（factor＝提公因式＋乘法公式＋十字交乘；formula、sqrt＝配方法＋公式解；mix＝全部）；
+ */
+/** 其餘：time（180／300／420；test=1 時可 1～420，不超過正式最長局）、seed、freeze（test=1 才有，所有凍結都用它） */
 export function quadDuelSettings(params: URLSearchParams): QuadDuelSettings {
   const f = params.get('focus');
-  const focus: QuadFocusId = f === 'sqrt' ? 'formula' : isQuadFocus(f) ? f : 'factor';
+  const ty = params.get('types');
+  const picked = ty === null ? [] : normTypes(ty.split(','));
+  const types = picked.length ? picked : ty === null && f === 'sqrt' ? QUAD_FOCUS_TYPES.formula : ty === null && isQuadFocus(f) ? [...QUAD_FOCUS_TYPES[f]] : [...QUAD_TYPES];
   const testing = params.get('test') === '1';
   const t = Number(params.get('time'));
   const time = (QUAD_DUEL_TIMES as readonly number[]).includes(t) ? t : testing && Number.isInteger(t) && t >= 1 && t <= 420 ? t : QUAD_DUEL_DEFAULT_TIME;
@@ -614,9 +736,9 @@ export function quadDuelSettings(params: URLSearchParams): QuadDuelSettings {
   const n = Number(s);
   const seed = s !== null && s !== '' && Number.isFinite(n) ? n >>> 0 : null;
   const fz = Number(params.get('freeze'));
-  // 凍結最短＝答對換題的間隔（1.2 秒）：420 秒內每邊最多 350 題，在「整局不重複」驗證過的 400 對以內
+  // 凍結最短＝答對換題的間隔（1.2 秒）
   const freeze = testing && params.has('freeze') && Number.isInteger(fz) && fz >= 0 && fz <= 10_000 ? Math.max(QUAD_ADVANCE_MS, fz) : null;
-  return { focus, time, seed, freeze };
+  return { types, time, seed, freeze };
 }
 
 /* ───────────── 方法：可行與最佳做法 ───────────── */
@@ -673,4 +795,23 @@ export function methodsKey(item: Pick<QuadItem, 'poly' | 'form'>): string {
   // 判別式：負、0、完全平方數、要化簡的根式、已是最簡根式（公式解、配方法、開平方的步數與格數由這個決定）
   const disc = D < 0 ? 'n' : D === 0 ? 'z' : splitSquare(D)[1] === 1 ? 'q' : splitSquare(D)[0] > 1 ? 's' : 'r';
   return `${m.shown.join(',')}|${m.valid.join(',')}|${m.best.join(',')}|${A === 1 ? 1 : 'a'}|${B === 0 ? 0 : 'b'}|${disc}`;
+}
+
+/**
+ * 題數統計（單元測試與 docs 用）：一個題型的所有不重複題（polyKey 去重）。
+ * 每個式子樣子各抽 draws 次（抽樣估計；測試用 20 萬次與 40 萬次比對結果一樣）。
+ * 回傳 polyKey → methodsKey（左右配對要同一個 methodsKey）。
+ */
+export function quadTypePool(type: QuadType, draws = 200_000): Map<string, string> {
+  const pool = new Map<string, string>();
+  for (const [[kind, shape]] of TYPE_SHAPES[type]) {
+    const rng = mulberry32(hash(0x9001, kind.length, shape.length, shape.charCodeAt(0), shape.charCodeAt(shape.length - 1)));
+    for (let i = 0; i < draws; i++) {
+      const r = rawItem(kind, shape, rng);
+      if (!r) continue;
+      const it = { poly: r.poly, form: r.form ?? ({ t: 'std' } as QuadForm) };
+      if (quadTypesOf(it).includes(type)) pool.set(polyKey(r.poly), methodsKey(it));
+    }
+  }
+  return pool;
 }

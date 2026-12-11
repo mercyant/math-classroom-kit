@@ -201,9 +201,11 @@ function specialPlan(item: QuadItem, salt: string): QuadStep[] {
   const steps = [step(salt, 'sp1', '選出要用的乘法公式', [T('\\text{用 }'), S('f'), T('\\text{ 分解}')], { f: kind }, [F_PLUS, F_MINUS, F_DIFF], `\\text{用 }${kind.tex}`)];
   if (B === 0) {
     const m = Math.sqrt(-C);
-    const segs: StepSeg[] = [T('('), ...coefSegs('p1', p), T('+'), S('m1'), T(')('), ...coefSegs('p2', p), T('-'), S('m2'), T(')=0')];
+    const segs: StepSeg[] = [T('('), ...coefSegs('p1', p), T('+'), S('m1', true), T(')('), ...coefSegs('p2', p), T('-'), S('m2', true), T(')=0')];
     const right: Record<string, Omit<QuadTile, 'id'>> = p === 1 ? { m1: n(m), m2: n(m) } : { p1: n(p), m1: n(m), p2: n(p), m2: n(m) };
-    steps.push(step(salt, 'sp2', '寫成 (a＋b)(a－b)', segs, right, [n(-C), n(A), n(2 * m), n(m + 1), n(p + 1), n(m * p)], `(${lin(p, m)})(${lin(p, -m)})=0`));
+    // b 填 －m 也對：(px＋(－m))(px－(－m))＝(px－m)(px＋m)
+    const swapped: Record<string, Omit<QuadTile, 'id'>> = p === 1 ? { m1: n(-m), m2: n(-m) } : { p1: n(p), m1: n(-m), p2: n(p), m2: n(-m) };
+    steps.push(step(salt, 'sp2', '寫成 (a＋b)(a－b)', segs, right, [n(-C), n(A), n(2 * m), n(m + 1), n(p + 1), n(m * p)], `(${lin(p, m)})(${lin(p, -m)})=0`, { alt: [swapped] }));
   } else {
     const q = B / (2 * p); // 有號
     const segs: StepSeg[] = [T('('), ...coefSegs('p', p), T(q > 0 ? '+' : '-'), S('q'), T(')^2=0')];

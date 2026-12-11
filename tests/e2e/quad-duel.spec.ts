@@ -26,6 +26,7 @@ function watchErrors(page: Page) {
   return errors;
 }
 const duel = (page: Page) => page.getByTestId('quad-duel');
+const TYPES = ['gcf', 'special', 'cross', 'complete', 'qf'] as const;
 const sideEl = (page: Page, s: Side) => page.getByTestId(`qd-side-${s}`);
 async function openAndStart(page: Page, query: string) {
   await page.goto(`/#/games/quad-duel?${query}&test=1`);
@@ -37,7 +38,7 @@ async function openAndStart(page: Page, query: string) {
 async function info(page: Page, s: Side) {
   return sideEl(page, s).evaluate((el) => {
     const d = (el as HTMLElement).dataset;
-    return { stage: d.stage!, step: d.step!, method: d.method!, best: d.best!.split(','), valid: d.valid!.split(','), shape: d.shape!, index: Number(d.index) };
+    return { stage: d.stage!, step: d.step!, method: d.method!, best: d.best!.split(','), valid: d.valid!.split(','), shape: d.shape!, type: d.type!, index: Number(d.index) };
   });
 }
 async function center(page: Page, sel: string) {
@@ -141,7 +142,7 @@ test('quad duel: opens from the games area; both sides get the same shape and be
   await expect(unit.getByTestId('game-quad-duel')).toContainText('拖拉');
   await expect(unit.getByTestId('qd-card-time-420')).toBeAttached();
   await unit.getByTestId('qd-card-time-180').check();
-  await expect(unit.getByTestId('open-quad-mix')).toHaveAttribute('href', /time=180/);
+  await expect(unit.getByTestId('open-quad-duel')).toHaveAttribute('href', /types=gcf,special,cross,complete,qf&time=180/);
   for (const focus of ['factor', 'formula', 'mix']) {
     await openAndStart(page, `focus=${focus}&time=420&seed=3&freeze=1200`);
     for (let q = 0; q < 3; q++) {
@@ -455,6 +456,11 @@ for (const [w, h] of [
     };
     await openAndStart(page, 'focus=formula&time=420&seed=71&freeze=1200');
     await fits();
+    // 上方列：選到的題型看得到、不擠出畫面（Codex：1100px 以下原本整個藏起來）
+    await expect(page.getByTestId('qd-focus-tag')).toBeVisible();
+    await expect(page.getByTestId('qd-focus-tag')).toContainText('配方法');
+    const top = await page.locator('.xd-top').evaluate((el) => ({ over: el.scrollWidth > el.clientWidth + 1, h: el.getBoundingClientRect().height }));
+    expect(top.over).toBe(false);
     await page.getByTestId('qd-method-L-qf').click();
     await page.getByTestId('qd-method-R-complete').click();
     await fits();
@@ -472,3 +478,64 @@ for (const [w, h] of [
     await fits();
     expect(errors).toEqual([]);
   });
+
+test('quad duel: 題型複選 — 遊戲卡片勾選、全取消不能開始；開始設定點選題型；選兩種只出那兩種；舊網址相容', async ({ page }) => {
+  const errors = watchErrors(page);
+  await login(page);
+  await page.goto('/#/games');
+  await page.getByTestId('game-category-quad').click();
+  const card = page.getByTestId('game-quad-duel');
+  const open = card.getByTestId('open-quad-duel');
+  for (const t of TYPES) await expect(card.locator(`input[value="${t}"]`)).toBeChecked();
+  // 全部取消：開始連結不能按、顯示提示
+  for (const t of TYPES) await card.getByTestId(`card-quad-type-${t}`).click();
+  await expect(open).toHaveAttribute('aria-disabled', 'true');
+  await expect(open).not.toHaveAttribute('href', /.*/);
+  await expect(card.getByTestId('card-quad-types-hint')).toHaveText('至少要選一種題型');
+  // 勾十字交乘、提公因式 → 連結只帶這兩種（依固定順序）
+  await card.getByTestId('card-quad-type-cross').click();
+  await card.getByTestId('card-quad-type-gcf').click();
+  await expect(open).toHaveAttribute('aria-disabled', 'false');
+  await expect(open).toHaveAttribute('href', /types=gcf,cross&time=300/);
+  await expect(card.getByTestId('card-quad-types-hint')).toHaveText('');
+  await open.click();
+  await expect(duel(page)).toHaveAttribute('data-phase', 'setup');
+  for (const t of TYPES) await expect(page.getByTestId(`qd-type-${t}`)).toHaveAttribute('aria-pressed', String(t === 'gcf' || t === 'cross'));
+  // 開始設定：全部取消 → 開始鈕不能按；再點回來
+  await page.getByTestId('qd-type-gcf').click();
+  await page.getByTestId('qd-type-cross').click();
+  await expect(page.getByTestId('qd-start')).toBeDisabled();
+  await expect(page.getByTestId('qd-types-hint')).toHaveText('至少要選一種題型');
+  await page.getByTestId('qd-type-special').click();
+  await page.getByTestId('qd-type-qf').click();
+  await expect(page.getByTestId('qd-start')).toBeEnabled();
+  await expect(page.getByTestId('qd-types-hint')).toHaveText('');
+  // 測試模式（看得到題型）重開：只出乘法公式和公式解
+  await page.goto('/#/games/quad-duel?types=special,qf&time=420&seed=5&freeze=1200&test=1');
+  await expect(page.getByTestId('qd-type-special')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('qd-type-gcf')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('qd-start').click();
+  await expect(duel(page)).toHaveAttribute('data-phase', 'play', { timeout: 6000 });
+  await expect(duel(page)).toHaveAttribute('data-types', 'special,qf');
+  await expect(page.getByTestId('qd-focus-tag')).toContainText('乘法公式、公式解');
+  const seen = new Set<string>();
+  for (let q = 0; q < 4; q++) {
+    const [l, r] = [await info(page, 'L'), await info(page, 'R')];
+    expect(['special', 'qf']).toContain(l.type);
+    expect(r.type).toBe(l.type);
+    expect(l.best).toContain(l.type);
+    seen.add(l.type);
+    await solveWith(page, 'L', l.best[0] as Method, 'tap');
+    await solveWith(page, 'R', r.best[0] as Method, 'tap');
+  }
+  expect([...seen].sort()).toEqual(['qf', 'special']);
+  // 網址帶著選到的題型
+  expect(page.url()).toContain('types=special,qf');
+  // 舊網址 ?focus=factor：提公因式＋乘法公式＋十字交乘
+  await page.goto('/#/games/quad-duel?focus=factor&time=300&test=1');
+  await expect(duel(page)).toHaveAttribute('data-phase', 'setup');
+  for (const t of TYPES) await expect(page.getByTestId(`qd-type-${t}`)).toHaveAttribute('aria-pressed', String(['gcf', 'special', 'cross'].includes(t)));
+  await page.goto('/#/games/quad-duel?focus=formula&time=300&test=1');
+  for (const t of TYPES) await expect(page.getByTestId(`qd-type-${t}`)).toHaveAttribute('aria-pressed', String(['complete', 'qf'].includes(t)));
+  expect(errors).toEqual([]);
+});

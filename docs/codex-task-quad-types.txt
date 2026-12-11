@@ -1,0 +1,8 @@
+你是唯讀審查者。審查「解一元二次方程式・雙人大屏對戰：題型複選」這次未提交的變更（用 git diff、git status 看；新檔 tests/quad-types.test.mjs、docs/REVIEW-2026-12-11-quad-types.md 請直接讀）。
+需求與設計見 docs/REVIEW-2026-12-11-quad-types.md。重點：
+1. 題型＝最佳做法（shared/quad-duel.ts quadTypesOf、TYPE_SHAPES、makeItem 的 fits 篩選）是否正確：出的題一定屬於選到的題型？有沒有題型的式子樣子其實永遠篩不過（出不了題）或很難篩過（拖慢或落到放寬重複）？
+2. quadTypeAt 一輪一輪出、quadDeck 的放寬規則：會不會出到沒選的題型、左右不公平、同 seed 不能重現？
+3. 題數統計與「7 分鐘最快作答速度」的推論是否合理，測試是否真的證明了「整局不重複」；放寬的數字範圍對國二學生是否合理、會不會產生步驟模板（shared/quad-steps.ts）放不下或錯判的題。
+4. 網址相容（?types=、舊的 ?focus=）、開始設定與遊戲卡片的複選 UI（src/quad-duel.ts、src/quad.css）：全取消時真的不能開始？鍵盤／讀屏可用？有沒有遺漏 focus 舊程式碼。
+5. shared/quad-steps.ts 平方差步驟新增的 alt（b 填 －m）是否正確、會不會讓錯的填法被判對。
+請用繁體中文輸出，分成「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。

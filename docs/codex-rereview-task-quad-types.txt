@@ -1,0 +1,6 @@
+你是唯讀審查者。這是「解一元二次方程式對戰・題型複選」的第 1 次複審。
+上一輪意見：docs/CODEX-REVIEW-2026-12-11-quad-types.md；修正說明在 docs/REVIEW-2026-12-11-quad-types.md 最後一段。
+請用 git diff 與 git status 看目前未提交的全部變更（新檔 tests/quad-types.test.mjs、docs/REVIEW-2026-12-11-quad-types.md 直接讀）。
+1. 逐條確認上一輪的阻擋與應修是否已正確修好、有沒有引入新問題（特別是 shared/quad-duel.ts 的 pickPair：可重現性、效能（題池用完後每題的計算量）、公平）。
+2. 有沒有新的阻擋問題。
+請用繁體中文輸出，分成「上一輪逐條確認」「阻擋（合併前必修）」「應修」「建議」，每條註明檔案與行號。沒有阻擋就明寫「無阻擋」。
