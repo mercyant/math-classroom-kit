@@ -243,8 +243,14 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   f.data.sessions[s.id].pvpPlay[run.id].seats['1'].lockUntil = 0;
   const q2 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
   await pvp('seat1', { op: 'answer', choice: right(q2) });
-  assert.equal((await pvp('seat1', { op: 'draw', kind: 'attack' })).status, 409, 'two questions per person');
-  // 2 號做完：全員做完 → 立刻結算、恢復戰鬥
+  // 做完 2 題：還能抽同一類的加分題（答對只加個人星星），別類仍不行
+  assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 409, 'still only the event kind');
+  const q3 = (await pvp('seat1', { op: 'draw', kind: 'attack' })).body.question;
+  assert(q3, 'bonus question after the two counted ones');
+  assert.equal((await pvp('seat1', { op: 'answer', choice: right(q3) })).body.correct, true);
+  const mid = (await f.call(`/api/sessions/${s.id}`)).body.pvp.state.surge.cur;
+  assert.deepEqual(mid.by['1'], { team: mid.by['1'].team, n: 2, ok: 1, bonus: 1 }, 'bonus is counted apart from the team');
+  // 2 號做完：兩隊都達到 80%（1 人隊＝1 人）→ 立刻結算、恢復戰鬥
   for (let i = 0; i < 2; i++) {
     const q = (await pvp('seat2', { op: 'draw', kind: 'attack' })).body.question;
     await pvp('seat2', { op: 'answer', choice: right(q) });
@@ -252,5 +258,8 @@ test('突發事件：老師提早發動（10 秒預告）；事件中只能抽�
   const after = (await f.call(`/api/sessions/${s.id}`)).body.pvp;
   assert.equal(after.state.surge.cur, null);
   assert.equal(after.state.surge.done.length, 1);
+  assert.equal(after.state.stats['1'].bonus, 1, 'bonus star after the event');
+  const team1 = after.state.surge.done[0].acc[after.run.teams['1']];
+  assert.equal(team1, 50, 'team accuracy ignores the bonus question');
   assert.equal((await pvp('seat1', { op: 'draw', kind: 'shield' })).status, 200, 'battle resumes');
 });

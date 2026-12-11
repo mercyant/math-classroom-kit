@@ -105,7 +105,10 @@ export interface PvpConfig {
  * 突發事件：每場 3 次，依序記憶（普攻）、理解（護盾）、應用（大招）。
  * 時間點在「決戰時刻之前」那一段的 pct% 處，依種子 ±jitter 毫秒；開始前大螢幕預告 warn 毫秒。
  * 事件中一般戰鬥暫停（不能出招、護盾不流失、預告中的大招延後），兩隊全員只做這一類，每人只算前 per 題，
- * 全員做完立刻結算，最長 max 毫秒（沒做完的算錯）；答錯只鎖 lock 毫秒（伺服器）。
+ * 兩隊做完 per 題的人數都達到隊伍人數的 quorum%（無條件進位；沒有 quorum 的舊場次＝全員）就立刻結算，
+ * 最長 max 毫秒（沒做完的算錯）；答錯只鎖 lock 毫秒（伺服器）。
+ * 做完 per 題的人可以繼續做同一類的「加分題」：答對只加個人星星（bonus），不影響隊伍答對率、補血與加碼。
+ * （老師 2026-12-11：先做完的人不要乾等，80% 或 40 秒就結算。）
  * 結算：兩隊各補 heal% × 答對率的最大血量；答對率高出 tie 個百分點以上的一隊再拿加碼
  * （普攻＝打對方 atk% 最大血量、不被護盾擋；護盾＝送 shield 毫秒護盾；大招＝大招計量 +gauge%）。
  */
@@ -115,6 +118,8 @@ export interface PvpSurgeConfig {
   warn: number;
   max: number;
   per: number;
+  /** 每隊做完的人數達到隊伍人數的幾 %（無條件進位）就結算；沒有＝全員（2026-12-11 以前的場次）。 */
+  quorum?: number;
   lock: number;
   heal: number;
   tie: number;
@@ -158,7 +163,7 @@ export const PVP_TUNE = {
   lowGauge: 300,
   finalMs: 60_000,
   finalX: 150,
-  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 60_000, per: 2, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50 } as PvpSurgeConfig | null,
+  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 40_000, per: 2, quorum: 80, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50 } as PvpSurgeConfig | null,
 };
 
 /** 開戰的設定（存在這一場的紀錄裡，之後改數值不影響已經開打的場次）。tune：平衡模擬換數值用。 */
@@ -263,10 +268,10 @@ export interface PvpSurgeRun {
   i: number;
   kind: PvpKind;
   at: number;
-  /** 最晚結束時間（開始＋60 秒；事件中計時暫停，不佔對戰時間）。 */
+  /** 最晚結束時間（開始＋max；事件中計時暫停，不佔對戰時間）。 */
   end: number;
   /** 每個座號算到的題數與答對數（只算前 per 題）。 */
-  by: Record<string, { team: PvpTeam; n: number; ok: number }>;
+  by: Record<string, { team: PvpTeam; n: number; ok: number; bonus?: number }>;
   /** 兩隊人數（開始時，事件中有人加入取較大的）。 */
   w: Record<PvpTeam, number>;
 }
@@ -329,6 +334,8 @@ export interface PvpSeatStats {
   score: number;
   /** 突發事件：2 題全對的次數（排行榜上的星星）、挑戰成功（做平常最少做的那一類還答對）的次數、事件中算到的題數與答對數。 */
   stars?: number;
+  /** 加分題（做完 per 題之後同一類）答對幾題：個人星星，不影響隊伍。 */
+  bonus?: number;
   challenge?: number;
   sn?: number;
   sok?: number;
@@ -409,12 +416,19 @@ function startSurge(c: PvpConfig, s: PvpState, at: number) {
   g.cur = { i: g.count, kind, at, end: at + c.surge!.max, by: {}, w: { red: s.side.red.acted ? s.side.red.w : 0, blue: s.side.blue.acted ? s.side.blue.w : 0 } };
   push(s, { t: at, k: 'surge', kind, n: g.count });
 }
-/** 兩隊都全員做完（每人 per 題）了嗎。 */
-function surgeAllDone(c: PvpConfig, cur: PvpSurgeRun) {
+/** 每隊做完 per 題的人數、要幾個人做完才結算（隊伍人數 × quorum%，無條件進位；至少 1 人）。 */
+export function pvpSurgeDone(c: PvpConfig, cur: PvpSurgeRun): { done: Record<PvpTeam, number>; need: Record<PvpTeam, number> } {
   const done = { red: 0, blue: 0 };
   for (const x of Object.values(cur.by)) if (x.n >= c.surge!.per) done[x.team]++;
+  const q = c.surge!.quorum ?? 100;
   // 還沒有人作答過的隊伍人數不知道（0）：至少要有 1 人做完（兩隊都有人時才會開戰）
-  return PVP_TEAMS.every((t) => done[t] >= Math.max(1, cur.w[t]));
+  const need = { red: Math.max(1, Math.ceil((cur.w.red * q) / 100 - 1e-9)), blue: Math.max(1, Math.ceil((cur.w.blue * q) / 100 - 1e-9)) };
+  return { done, need };
+}
+/** 兩隊做完的人數都夠了嗎。 */
+function surgeAllDone(c: PvpConfig, cur: PvpSurgeRun) {
+  const { done, need } = pvpSurgeDone(c, cur);
+  return PVP_TEAMS.every((t) => done[t] >= need[t]);
 }
 function endSurge(c: PvpConfig, s: PvpState, at: number) {
   const g = s.surge!,
@@ -435,6 +449,7 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
     const st = s.stats[seat];
     if (!st) continue;
     if (x.ok >= cfg.per) st.stars = (st.stars || 0) + 1;
+    if (x.bonus) st.bonus = (st.bonus || 0) + x.bonus;
     // 挑戰成功：這一類是自己平常（事件以外）做最少的一類，還答對了
     const others = PVP_KINDS.filter((k) => k !== cur.kind).map((k) => st.n[k]);
     if (x.ok > 0 && st.n[cur.kind] <= Math.min(...others)) {
@@ -474,13 +489,16 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
   }
   if (!s.result) g.next = surgeNext(c, g, at);
 }
-/** 事件中的作答：只算這一類、每人前 per 題；全員做完就結算。 */
+/** 事件中的作答：只算這一類、每人前 per 題（之後是加分題：答對只加個人星星）；兩隊做完的人數夠了就結算。 */
 function surgeAnswer(c: PvpConfig, s: PvpState, a: PvpAction) {
   const cur = s.surge!.cur!;
   if (a.kind !== cur.kind) return;
   const key = String(a.seat);
   const mine = (cur.by[key] ||= { team: a.team, n: 0, ok: 0 });
-  if (mine.n >= c.surge!.per) return;
+  if (mine.n >= c.surge!.per) {
+    if (a.ok) mine.bonus = (mine.bonus || 0) + 1;
+    return;
+  }
   mine.team = a.team;
   mine.n++;
   const side = s.side[a.team];
@@ -861,6 +879,9 @@ export function pvpAlerts(c: PvpConfig, s: PvpState, team: PvpTeam, t: number): 
     const left = sec(foe.ultAt - t);
     out.push({ text: `敵方大招 ${left} 秒後落下，我方護盾只剩 ${sec(me.shield)} 秒${foe.ultCut ? `（已削弱 ${Math.round(foe.ultCut)}%）` : ''}`, flash: ['shield', 'attack'], level: 'danger' });
   } else if (foe.ult >= 70) out.push({ text: `敵方大招快蓄滿（${Math.round(foe.ult)}%），先存護盾`, flash: ['shield'], level: 'warn' });
+  // 隊長號令（作答中也看得到：號令的發光只在選招畫面）
+  const order = pvpOrderLive(c, me, t);
+  if (order) out.push({ text: `📣 隊長號令「${PVP_ORDER_NAME[order]}」：做${PVP_KIND_NAME[order]}效果 +${c.order.boost}%（${sec(me.orderAt! + c.order.ms - t)} 秒）`, flash: [order], level: 'info' });
   if (me.ultAt !== null) out.push({ text: `我方大招 ${sec(me.ultAt - t)} 秒後落下${me.ultCut ? `，被削弱 ${Math.round(me.ultCut)}%` : ''}`, flash: [], level: 'info' });
   if (foe.shield >= 8000) out.push({ text: `敵方護盾還有 ${sec(foe.shield)} 秒，普攻打不進去，改蓄大招`, flash: ['ultimate'], level: 'warn' });
   else if (foe.shield === 0 && foe.ultAt === null && me.ultAt === null && out.length === 0) out.push({ text: '敵方沒有護盾，普攻直接打到城堡！', flash: ['attack'], level: 'info' });
@@ -928,8 +949,9 @@ export interface PvpRankRow {
   /** 主要數值（守護：護盾秒數；突擊：傷害；術者：計量 %）與次要數值（擋下次數／答對題數／參與次數）。 */
   main: number;
   sub: number;
-  /** 突發事件 2 題全對的次數（名字旁的星星）與挑戰成功次數。 */
+  /** 突發事件 2 題全對的次數（名字旁的星星）、加分題答對數（✨）與挑戰成功次數。 */
   stars: number;
+  bonus?: number;
   challenge: number;
 }
 export function pvpRanks(s: Pick<PvpState, 'stats'>, board: PvpBoard, top = 5): PvpRankRow[] {
@@ -942,7 +964,7 @@ export function pvpRanks(s: Pick<PvpState, 'stats'>, board: PvpBoard, top = 5): 
           ? { main: Math.round(x.atk), sub: x.ok.attack }
           : { main: Math.round(x.gauge), sub: x.ults };
     if (r.main <= 0 && r.sub <= 0) continue;
-    rows.push({ seat: Number(seat), team: x.team, ...r, stars: x.stars || 0, challenge: x.challenge || 0 });
+    rows.push({ seat: Number(seat), team: x.team, ...r, stars: x.stars || 0, ...(x.bonus ? { bonus: x.bonus } : {}), challenge: x.challenge || 0 });
   }
   return rows.sort((a, b) => b.main - a.main || b.sub - a.sub || a.seat - b.seat).slice(0, top);
 }

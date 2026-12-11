@@ -155,8 +155,17 @@ test('raid pvp: two teams answer together, captain orders and signs, a surge eve
     await dbg(`answered-${i}`);
     if (i === 0) await tp.screenshot({ path: resolve(shots, 'board-surge.png') });
     await move(s, sessionId, answers, 'attack', i !== 3);
+    if (i === 0) {
+      // 先做完 2 題：已計分，可以繼續做加分題賺星星；看得到兩隊即時完成人數與答對率
+      await expect(s.getByTestId('pvp-surge-done')).toContainText('2 題已計分');
+      await expect(s.getByTestId('pvp-surge-progress')).toContainText('完成 1／2 人');
+      await expect(s.getByTestId('pvp-move-attack')).toBeEnabled();
+      await s.screenshot({ path: resolve(shots, 'student-surge-bonus.png') });
+      await move(s, sessionId, answers, 'attack', true);
+      await expect(s.getByTestId('pvp-surge-done')).toContainText('已賺 ✨×1');
+    }
   }
-  await expect(students[0].getByTestId('pvp-surge-done').or(students[0].getByTestId('pvp-move-attack'))).toBeVisible();
+  await expect(students[0].getByTestId('pvp-move-attack')).toBeVisible();
   // 全員做完：立刻結算，大螢幕顯示兩隊答對率與補血
   await expect(tp.getByTestId('pvp-surge-result')).toBeVisible({ timeout: 8000 });
   await tp.screenshot({ path: resolve(shots, 'board-surge-result.png') });

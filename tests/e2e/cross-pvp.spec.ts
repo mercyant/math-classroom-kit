@@ -183,6 +183,13 @@ test('cross pvp: red-blue battle replaces the tug-of-war — roles, L1/L2/L3 mov
     if (i === 0) await tp.screenshot({ path: resolve(shots, 'cross-board-surge.png') });
     await expect(k.page.getByTestId('pvp-move-attack')).toBeEnabled({ timeout: 8000 });
     await move(k.page, 'attack');
+    if (i === 0) {
+      // 先做完 2 題：已計分，看得到兩隊完成人數；還能做加分題
+      await expect(k.page.getByTestId('pvp-surge-done')).toContainText('2 題已計分');
+      await expect(k.page.getByTestId('pvp-surge-progress')).toBeVisible();
+      await expect(k.page.getByTestId('pvp-move-attack')).toBeEnabled({ timeout: 8000 });
+      await k.page.screenshot({ path: resolve(shots, 'cross-student-surge-bonus.png') });
+    }
   }
   await expect(tp.getByTestId('pvp-surge-result')).toBeVisible({ timeout: 8000 });
   await expect(tp.locator('[data-testid="pvp-ranks"] .pvp-stars').first()).toBeVisible();

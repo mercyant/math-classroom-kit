@@ -22,7 +22,7 @@ import { CROSS_FOCUS, crossFocusById, crossLevelLabel, crossNextFocus, crossRunF
 import { focusLabelHtml, focusOptionHtml } from './cross-board';
 import { DUEL_TEAM_NAME, type DuelTeam } from '../shared/duel';
 import { PVP_ROLE_NAME, PVP_TEAM_NAME, pvpMaxMs, pvpSurgeLeft, type PvpKind } from '../shared/raid-pvp';
-import { captainHtml, movesHtml, pvpBoardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelKey, pvpPhase, pvpRanksHtml, pvpRoleSvg, pvpTeamControlsHtml, rolePicker, surgeName, updatePvpBoard, type PvpLive } from './raid-pvp-ui';
+import { captainHtml, movesHtml, pvpBoardHtml, pvpCardKey, pvpLiveOf, pvpMiniHtml, pvpNow, pvpPanelKey, pvpPhase, pvpRanksHtml, pvpSurgeBonusHtml, pvpSurgeProgress, pvpRoleSvg, pvpTeamControlsHtml, rolePicker, surgeName, updatePvpBoard, type PvpLive } from './raid-pvp-ui';
 
 export interface CrossLiveHelpers {
   esc(s: string): string;
@@ -332,7 +332,8 @@ function pvpKeyPart(v: CrossLiveView, now: number) {
   const m = mode(v, now);
   const cur = s.surge?.cur;
   const cooling = coolLeft(v.mine?.cool, now) > 0;
-  const surge = cur ? `${cur.i}:${pvpSurgeLeft(pv.run.config, s, H.seat())}` : '';
+  const left = cur ? pvpSurgeLeft(pv.run.config, s, H.seat()) : 0;
+  const surge = cur ? `${cur.i}:${left}${left === 0 ? JSON.stringify([pvpSurgeProgress(pv.run.config, cur), cur.by[String(H.seat())]?.bonus || 0]) : ''}` : '';
   if (m === 'item' || m === 'pending') return [pv.mine?.role || '', pv.mine?.captain ? 'cap' : '', surge, pvpPhase(l, s, now), pv.run.sign[pv.mine?.team || 'red'] || ''].join(':');
   return `${pvpCardKey({ ...pv, ...pvpViewClock(v) }, H.seat(), now)}:${cooling}:${surge}`;
 }
@@ -394,25 +395,26 @@ function crossPvpCardHtml(v: CrossLiveView, now: number, m: ReturnType<typeof mo
   const cool = coolLeft(v.mine?.cool, now);
   const head = `<header class="pvp-card-head t-${team}"><span class="pvp-team-tag" data-testid="xl-team">${PVP_TEAM_NAME[team]}</span>${role ? `${pvpRoleSvg(team, role, 'tiny')}<b>${PVP_ROLE_NAME[team][role]}</b>` : ''}${pv.mine?.captain && m !== 'over' ? '<span class="pvp-cap" data-testid="pvp-captain-badge">👑 隊長</span>' : ''}</header>`;
   const mini = `<div class="pvp-mini" id="pvp-mini" data-testid="pvp-mini">${pvpMiniHtml(l, team, now)}</div>`;
-  const banner = cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做「${CROSS_KIND_LEVEL[cur.kind]}」，你還有 <b>${left}</b> 題</div>` : '';
-  const done = `<div class="pvp-surge-wait" data-testid="pvp-surge-done">🌀 你這次的 ${pv.run.config.surge?.per ?? 2} 題做完了！等其他同學做完就恢復戰鬥。</div>`;
+  const banner = cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做「${CROSS_KIND_LEVEL[cur.kind]}」，${left ? `你還有 <b>${left}</b> 題` : '這一題是<b>加分題</b>（答對只加你的星星 ✨）'}</div>` : '';
+  // 做完 2 題：已計分，繼續做同一類的加分題賺星星（不影響隊伍）
+  const done = cur ? pvpSurgeBonusHtml(pv.run.config, cur, team, H.seat()) : '';
   const moves = () => {
     const html = movesHtml(pv, l, s, team, role, 'xl-move');
     return cool > 0 ? html.replace(/<button /g, '<button disabled ') : html;
   };
   const coolText = `<p class="xl-cool" data-xl="cool" data-testid="xl-cool" role="status" ${cool > 0 ? '' : 'hidden'}>答錯了，<b data-xl="cool-n" data-testid="xl-cool-n">${Math.max(1, cool)}</b> 秒後再出招</p>`;
   // 判定畫面裡已經有「答錯了，N 秒後再試」（verdictHtml），不重複
-  const pick = (withCool = true) => (cur && left === 0 ? done : `<h3 class="pvp-h">選下一招</h3>${withCool ? coolText : ''}${moves()}`);
+  const pick = (withCool = true) => `${cur && left === 0 ? `${done}<h3 class="pvp-h">加分題</h3>` : '<h3 class="pvp-h">選下一招</h3>'}${withCool ? coolText : ''}${moves()}`;
   let body = '',
     mode2: string = m;
   if (m === 'over') {
     const res = pv.results?.[0];
-    body = `<div class="xl-over pvp-end-card" data-testid="xl-over"><h3 data-testid="pvp-my-result">${H.esc(winnerText(v))}</h3><p>你答對 <b>${v.mine?.correct || 0}</b> 題（作答 ${v.mine?.attempts || 0} 題）${res ? `・戰鬥貢獻 <b>${res.score}</b> 分${res.stats.stars ? `・★×${res.stats.stars}` : ''}${res.stats.challenge ? '・挑戰成功' : ''}` : ''}。</p>${pvpRanksHtml(l, 'compact')}</div>`;
+    body = `<div class="xl-over pvp-end-card" data-testid="xl-over"><h3 data-testid="pvp-my-result">${H.esc(winnerText(v))}</h3><p>你答對 <b>${v.mine?.correct || 0}</b> 題（作答 ${v.mine?.attempts || 0} 題）${res ? `・戰鬥貢獻 <b>${res.score}</b> 分${res.stats.stars ? `・★×${res.stats.stars}` : ''}${res.stats.bonus ? `・加分題 ✨×${res.stats.bonus}` : ''}${res.stats.challenge ? '・挑戰成功' : ''}` : ''}。</p>${pvpRanksHtml(l, 'compact')}</div>`;
   } else if (m === 'paused') body = `<div class="xl-over" data-testid="xl-paused"><h3>老師暫停中</h3><p>等老師按「繼續」。</p></div>`;
   else if (!role) {
     body = rolePicker(pv, team, false, 'xl-role');
     mode2 = 'role';
-  } else if (it && (m === 'item' || m === 'pending' || m === 'result')) body = `${banner}${questionHtml(it, m, cool, m === 'result' ? pick(false) : undefined)}`;
+  } else if (it && (m === 'item' || m === 'pending' || m === 'result')) body = `${m === 'result' && cur && left === 0 ? '' : banner}${questionHtml(it, m, cool, m === 'result' ? pick(false) : undefined)}`;
   else {
     body = `${banner}${pick()}${cur ? '' : rolePicker(pv, team, true, 'xl-role')}`;
     mode2 = 'pick';

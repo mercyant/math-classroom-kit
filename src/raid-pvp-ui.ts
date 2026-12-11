@@ -22,6 +22,7 @@ import {
   PVP_TEAMS,
   PVP_TEAM_NAME,
   pvpAdvance,
+  pvpSurgeDone,
   pvpAlerts,
   pvpFatigue,
   pvpFinal,
@@ -39,6 +40,7 @@ import {
   type PvpRankRow,
   type PvpRole,
   type PvpState,
+  type PvpSurgeRun,
   type PvpTeam,
 } from '../shared/raid-pvp';
 
@@ -193,7 +195,7 @@ export function pvpEventText(e: PvpEvent, l: Pick<PvpLive, 'level'>): string {
       return `🌀 突發事件「${surgeName(l, e.kind!)}」：全員只做${levelOf(l, e.kind!)}題！`;
     case 'surgeEnd': {
       const g = e.sg!;
-      return `🌀 事件結算：補血 紅 +${g.heal.red}・藍 +${g.heal.blue}${g.win ? `，${PVP_TEAM_NAME[g.win]}答對率高，${PVP_SURGE_BONUS[g.kind]}` : '，答對率相近，平手'}`;
+      return `🌀 事件結算：補血 紅 +${Math.round(g.heal.red)}・藍 +${Math.round(g.heal.blue)}${g.win ? `，${PVP_TEAM_NAME[g.win]}答對率高，${PVP_SURGE_BONUS[g.kind]}` : '，答對率相近，平手'}`;
     }
     case 'win':
       return `🏆 ${team}攻破敵方城堡！`;
@@ -218,12 +220,12 @@ export function pvpRanksHtml(l: Pick<PvpLive, 'ranks' | 'roles' | 'level'>, cls 
             .map((r, i) => {
               const role = l.roles[String(r.seat)] || BOARD_ICON[b];
               const stars = r.stars ? `<span class="pvp-stars" title="突發事件 2 題全對 ${r.stars} 次">${'★'.repeat(Math.min(5, r.stars))}${r.stars > 5 ? `×${r.stars}` : ''}</span>` : '';
-              return `<li class="t-${r.team}"><span class="pvp-rk">${i + 1}</span>${pvpRoleSvg(r.team, role, 'tiny')}<span class="pvp-who">${r.seat} 號${stars}${r.challenge ? '<i class="pvp-chal">挑戰成功</i>' : ''}</span><span class="pvp-val">${rankValue(b, r, l)}</span></li>`;
+              return `<li class="t-${r.team}"><span class="pvp-rk">${i + 1}</span>${pvpRoleSvg(r.team, role, 'tiny')}<span class="pvp-who"><b>${r.seat} 號</b>${stars}${r.bonus ? `<span class="pvp-bonus" title="加分題答對 ${r.bonus} 題">✨${r.bonus}</span>` : ''}${r.challenge ? `<i class="pvp-chal" title="挑戰成功 ${r.challenge} 次：突發事件做的是自己平常最少做的一類，而且答對">🎯${r.challenge > 1 ? r.challenge : ''}</i>` : ''}</span><span class="pvp-val">${rankValue(b, r, l)}</span></li>`;
             })
             .join('')
         : '<li class="pvp-empty">還沒有人上榜</li>'
     }</ol></section>`;
-  }).join('')}</div>`;
+  }).join('')}<p class="pvp-rank-key">★ 突發事件 2 題全對　✨ 加分題答對　🎯 挑戰成功（做自己平常最少做的一類也答對）</p></div>`;
 }
 
 /* ───────── 大螢幕 ───────── */
@@ -256,24 +258,13 @@ function surgeHtml(l: PvpLive, s: PvpState): string {
   const t = s.t;
   if (g.cur) {
     const cur = g.cur;
-    const team = (tm: PvpTeam) => {
-      let n = 0,
-        ok = 0,
-        done = 0;
-      for (const x of Object.values(cur.by))
-        if (x.team === tm) {
-          n += x.n;
-          ok += x.ok;
-          if (x.n >= cfg.per) done++;
-        }
-      const w = Math.max(1, cur.w[tm]);
-      return `<div class="t-${tm}"><b>${Math.round((ok / (w * cfg.per)) * 100)}%</b><small>答對 ${ok}／${w * cfg.per}・完成 ${done}／${w} 人${n ? '' : ''}</small></div>`;
-    };
+    const p = pvpSurgeProgress(l.config, cur);
+    const team = (tm: PvpTeam) => `<div class="t-${tm}" data-testid="pvp-surge-team-${tm}"><b>${p[tm].acc}%</b><small>答對 ${p[tm].ok}／${p[tm].total}・完成 ${p[tm].done}／${p[tm].w} 人（滿 ${p[tm].need} 人結算）</small></div>`;
     return `<div class="pvp-surge on" data-testid="pvp-surge"><h3>🌀 突發事件 ${cur.i}／${cfg.pct.length}：${surgeName(l, cur.kind)}</h3><p>戰鬥暫停！全員只做<b>${levelOf(l, cur.kind)}題</b>，每人算 ${cfg.per} 題・最多 <b data-testid="pvp-surge-left">${Math.max(0, Math.ceil((cur.end - t) / 1000))}</b> 秒</p><div class="pvp-surge-acc">${team('red')}${team('blue')}</div><small>兩隊都補血（答對率 × ${cfg.heal}%）；答對率高的一隊${PVP_SURGE_BONUS[cur.kind]}</small></div>`;
   }
   const last = g.done.at(-1);
   if (last && t - last.end < 8000) {
-    return `<div class="pvp-surge done" data-testid="pvp-surge-result"><h3>🌀 ${surgeName(l, last.kind)} 結算</h3><div class="pvp-surge-acc"><div class="t-red"><b>${last.acc.red}%</b><small>補血 +${last.heal.red}</small></div><div class="t-blue"><b>${last.acc.blue}%</b><small>補血 +${last.heal.blue}</small></div></div><p>${last.win ? `<b class="t-${last.win}">${PVP_TEAM_NAME[last.win]}</b>答對率較高：${PVP_SURGE_BONUS[last.kind]}！` : '兩隊答對率差距 5% 以內：平手，沒有加碼'}</p></div>`;
+    return `<div class="pvp-surge done" data-testid="pvp-surge-result"><h3>🌀 ${surgeName(l, last.kind)} 結算</h3><div class="pvp-surge-acc"><div class="t-red"><b>${last.acc.red}%</b><small>補血 +${Math.round(last.heal.red)}</small></div><div class="t-blue"><b>${last.acc.blue}%</b><small>補血 +${Math.round(last.heal.blue)}</small></div></div><p>${last.win ? `<b class="t-${last.win}">${PVP_TEAM_NAME[last.win]}</b>答對率較高：${PVP_SURGE_BONUS[last.kind]}！` : '兩隊答對率差距 5% 以內：平手，沒有加碼'}</p></div>`;
   }
   if (g.next !== null && g.next - t <= cfg.warn && g.next > t) {
     const k = PVP_SURGE_KINDS[g.count % PVP_SURGE_KINDS.length];
@@ -310,7 +301,7 @@ function resultsTable(l: PvpLive) {
   return `<details class="pvp-table-wrap"><summary>全部成績（${res.length} 人）</summary><table class="pvp-table"><thead><tr><th></th><th>座號</th><th>隊伍</th><th>貢獻</th><th>答對</th><th>普攻</th><th>護盾</th><th>大招</th><th>★</th></tr></thead><tbody>${res
     .map(
       (r, i) =>
-        `<tr class="t-${r.team}"><td>${i + 1}</td><td><b>${r.seat} 號</b></td><td>${PVP_TEAM_NAME[r.team]}</td><td>${r.score}</td><td>${r.correct}</td><td>${r.stats.ok.attack}/${r.stats.n.attack}</td><td>${r.stats.ok.shield}/${r.stats.n.shield}</td><td>${r.stats.ok.ultimate}/${r.stats.n.ultimate}</td><td>${r.stats.stars || 0}${r.stats.challenge ? '・挑戰' : ''}</td></tr>`,
+        `<tr class="t-${r.team}"><td>${i + 1}</td><td><b>${r.seat} 號</b></td><td>${PVP_TEAM_NAME[r.team]}</td><td>${r.score}</td><td>${r.correct}</td><td>${r.stats.ok.attack}/${r.stats.n.attack}</td><td>${r.stats.ok.shield}/${r.stats.n.shield}</td><td>${r.stats.ok.ultimate}/${r.stats.n.ultimate}</td><td>${r.stats.stars || 0}${r.stats.bonus ? `・✨${r.stats.bonus}` : ''}${r.stats.challenge ? '・挑戰' : ''}</td></tr>`,
     )
     .join('')}</tbody></table></details>`;
 }
@@ -398,6 +389,27 @@ export function pvpBusy(v: PvpView) {
   const p = pvpLocal.sending;
   return !!p && p.run === v.run.id && p.route === H.route();
 }
+/** 突發事件的即時進度（大螢幕、學生的加分題畫面共用）：每隊答對、應答總題數、答對率、做完的人數、要幾個人做完才結算。 */
+export function pvpSurgeProgress(c: PvpConfig, cur: PvpSurgeRun): Record<PvpTeam, { ok: number; total: number; acc: number; done: number; need: number; w: number }> {
+  const per = c.surge?.per ?? 2;
+  const { done, need } = pvpSurgeDone(c, cur);
+  const out = {} as Record<PvpTeam, { ok: number; total: number; acc: number; done: number; need: number; w: number }>;
+  for (const tm of PVP_TEAMS) {
+    let ok = 0;
+    for (const x of Object.values(cur.by)) if (x.team === tm) ok += x.ok;
+    const w = Math.max(1, cur.w[tm]);
+    out[tm] = { ok, total: w * per, acc: Math.round((ok / (w * per)) * 100), done: done[tm], need: need[tm], w };
+  }
+  return out;
+}
+/** 做完 2 題之後：已計分、現在做加分題賺星星；兩隊即時完成人數與答對率。 */
+export function pvpSurgeBonusHtml(c: PvpConfig, cur: PvpSurgeRun, team: PvpTeam, seat: number): string {
+  const p = pvpSurgeProgress(c, cur);
+  const mine = cur.by[String(seat)];
+  const per = c.surge?.per ?? 2;
+  const row = (tm: PvpTeam) => `<div class="t-${tm}${tm === team ? ' mine' : ''}"><b>${PVP_TEAM_NAME[tm]}</b><span>完成 ${p[tm].done}／${p[tm].w} 人（滿 ${p[tm].need} 人結算）・答對率 ${p[tm].acc}%</span></div>`;
+  return `<div class="pvp-surge-wait pvp-surge-bonus" data-testid="pvp-surge-done"><b>✓ 你的 ${per} 題已計分（答對 ${mine?.ok ?? 0} 題）</b><p>現在做<b>加分題</b>賺星星 ✨（只算你自己，不影響隊伍）${mine?.bonus ? `・已賺 ✨×${mine.bonus}` : ''}</p><div class="pvp-surge-prog" data-testid="pvp-surge-progress">${row('red')}${row('blue')}</div></div>`;
+}
 function myLeft(v: PvpView, s: PvpState, seat: number) {
   const cur = s.surge?.cur,
     per = v.run.config.surge?.per ?? 2;
@@ -430,7 +442,10 @@ export function pvpCardKey(v: PvpView, seat: number, now: number) {
   const order = team ? pvpOrderLive(v.run.config, s.side[team], s.t) || '' : '';
   const ready = team && m?.captain ? (pvpOrderReady(v.run.config, s.side[team]) <= s.t ? 'r' : 'w') : '';
   const roleReady = m?.roleAt && now - m.roleAt < PVP_ROLE_COOL_MS ? 'rc' : '';
-  const surge = s.surge?.cur ? `${s.surge.cur.i}:${myLeft(v, s, seat)}` : '';
+  const cur = s.surge?.cur;
+  // 做完 2 題（加分題畫面）：兩隊的完成人數與答對率一變就重畫
+  const prog = cur && !m?.question && myLeft(v, s, seat) === 0 ? JSON.stringify([pvpSurgeProgress(v.run.config, cur), cur.by[String(seat)]?.bonus || 0]) : '';
+  const surge = cur ? `${cur.i}:${myLeft(v, s, seat)}${prog}` : '';
   return [v.run.id, phase, m?.role || '', m?.question?.id || '', lock, pvpLocal.flash, v.results ? 'r' : '', effs, alerts, order, m?.captain ? 'cap' : '', ready, roleReady, surge, pvpBusy(v) ? `s${pvpLocal.sending?.choice ?? ''}` : '', v.run.sign[team || 'red'] || ''].join('|');
 }
 export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
@@ -446,7 +461,7 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
   const cur = s.surge?.cur;
   if (phase === 'over') {
     const r = v.results?.[0];
-    const mine = !v.results ? '<p class="muted" data-testid="pvp-settling">結算中…</p>' : r ? `<p>貢獻 <b>${r.score}</b> 分・答對 ${r.correct} 題（普攻 ${r.stats.ok.attack}、護盾 ${r.stats.ok.shield}、大招 ${r.stats.ok.ultimate}）${r.stats.stars ? `・★×${r.stats.stars}` : ''}${r.stats.challenge ? '・挑戰成功' : ''}</p>` : '<p class="muted">這一場你沒有作答。</p>';
+    const mine = !v.results ? '<p class="muted" data-testid="pvp-settling">結算中…</p>' : r ? `<p>貢獻 <b>${r.score}</b> 分・答對 ${r.correct} 題（普攻 ${r.stats.ok.attack}、護盾 ${r.stats.ok.shield}、大招 ${r.stats.ok.ultimate}）${r.stats.stars ? `・★×${r.stats.stars}` : ''}${r.stats.bonus ? `・加分題 ✨×${r.stats.bonus}` : ''}${r.stats.challenge ? '・挑戰成功' : ''}</p>` : '<p class="muted">這一場你沒有作答。</p>';
     body = `<div class="pvp-end-card" data-testid="pvp-my-result"><h2>${s.result === team ? '🏆 我們贏了！' : s.result === 'draw' ? '平手！' : s.result ? '這次輸了，下次再拚！' : '對決結束'}</h2>${mine}${pvpRanksHtml(l, 'compact')}</div>`;
   } else if (!m.role) {
     body = rolePicker(v, team);
@@ -454,16 +469,16 @@ export function pvpCardHtml(v: PvpView, seat: number, now: number): string {
     body = `<div class="pvp-wait">${pvpRoleSvg(team, m.role, 'big')}<p>你是${PVP_TEAM_NAME[team]}的<b>${PVP_ROLE_NAME[team][m.role]}</b>，<span data-pk-start="${v.run.startedAt}">${Math.max(0, Math.ceil((v.run.startedAt - now) / 1000))}</span> 秒後開戰！</p><p class="muted small-text">被動：${PVP_ROLE_TIP[m.role]}</p></div>${rolePicker(v, team, true)}`;
   } else if (m.lockUntil && m.lockUntil > now) {
     body = `${pvpLocal.flash}<div class="pvp-lock" data-testid="pvp-lock">✗ 答錯了，<b data-lock-until="${m.lockUntil}">${Math.ceil((m.lockUntil - now) / 1000)}</b> 秒後再出招。看懂解析，下一題再拚！</div>`;
-  } else if (cur && myLeft(v, s, seat) === 0) {
-    body = `${pvpLocal.flash}<div class="pvp-surge-wait" data-testid="pvp-surge-done">🌀 你這次的 ${v.run.config.surge?.per ?? 2} 題做完了！等其他同學做完就恢復戰鬥。</div>`;
   } else if (m.question) {
     const q = m.question;
-    body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? `<span class="pvp-surge-tag">突發事件・還有 ${myLeft(v, s, seat)} 題</span>` : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
+    body = `<div class="pvp-q-head"><span class="pvp-kind k-${q.kind}">${levelOf(l, q.kind)}・${PVP_KIND_NAME[q.kind]}</span>${cur ? `<span class="pvp-surge-tag">${myLeft(v, s, seat) ? `突發事件・還有 ${myLeft(v, s, seat)} 題` : '加分題・答對只加你的星星 ✨'}</span>` : ''}</div><div class="quiz-stem">${H.md(q.stem)}</div>${H.figure(q.figure)}<div class="quiz-options">${q.options
       .map((o, i) => {
         const on = pvpLocal.sending?.q === q.id && pvpLocal.sending.choice === i;
         return `<button type="button" class="answer-option ${on ? 'selected' : ''}" data-action="pvp-answer" data-choice="${i}" data-testid="pvp-option-${i}" aria-pressed="${on}" ${pvpBusy(v) ? 'disabled' : ''}><span class="option-letter">${String.fromCharCode(65 + i)}</span><span>${H.md(o)}</span></button>`;
       })
       .join('')}</div>`;
+  } else if (cur && myLeft(v, s, seat) === 0) {
+    body = `${pvpLocal.flash}${pvpSurgeBonusHtml(v.run.config, cur, team, seat)}<h3 class="pvp-h">加分題</h3>${movesHtml(v, l, s, team, m.role)}`;
   } else {
     body = `${pvpLocal.flash}${cur ? `<div class="pvp-surge-banner" data-testid="pvp-surge-banner">🌀 突發事件「${surgeName(l, cur.kind)}」：全員只做${levelOf(l, cur.kind)}題，你還有 <b>${myLeft(v, s, seat)}</b> 題</div>` : ''}<h3 class="pvp-h">選下一招</h3>${movesHtml(v, l, s, team, m.role)}${cur ? '' : rolePicker(v, team, true)}`;
   }

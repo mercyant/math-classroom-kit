@@ -49,6 +49,8 @@ interface Person {
   i: number;
   at: number;
   kind: PvpKind;
+  /** 突發事件中做完 2 題、在等結算（還沒抽下一題）。 */
+  wait?: boolean;
   role: PvpRole;
 }
 function pickW(w: Record<PvpKind, number>): PvpKind {
@@ -208,10 +210,18 @@ function game(seconds: number, a: Strategy, b: Strategy): Game {
     if (s.result) break;
     // 剛好開始突發事件：手上的題目作廢、重新排時間（scan 已經改了 p.at）
     if (p.at !== was) continue;
+    // 等結算的人：事件結束了才選下一招（還沒抽題）
+    if (p.wait && !s.surge?.cur) {
+      p.wait = false;
+      plan(p, p.at);
+      continue;
+    }
     const cur = s.surge?.cur;
     if (cur) {
       if ((cur.by[String(p.seat)]?.n || 0) >= (c.surge?.per ?? 2)) {
-        p.at = cur.end + 500 + Math.random() * 3000;
+        // 做完 2 題：加分題不影響隊伍，模擬裡當作等結算（80% 或 40 秒就結算，每 2 秒看一次）
+        p.at = Math.min(cur.end, p.at + 2000) + 500 + Math.random() * 1000;
+        p.wait = true;
         continue;
       }
       p.kind = cur.kind;

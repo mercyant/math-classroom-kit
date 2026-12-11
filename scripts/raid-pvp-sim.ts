@@ -57,6 +57,8 @@ interface Person {
   level: Level;
   at: number;
   kind: PvpKind;
+  /** 突發事件中做完 2 題、在等結算（還沒抽下一題）。 */
+  wait?: boolean;
   fixed?: PvpKind;
 }
 interface TeamSpec {
@@ -133,8 +135,10 @@ function game(seconds: number, specs: Record<PvpTeam, TeamSpec>) {
     }
   }
   const plan = (p: Person, from: number) => {
-    p.kind = p.fixed ?? adaptive(c, s, p, from, size[p.team]);
-    if (!p.fixed) PICKS[p.kind]++;
+    const sg = s.surge?.cur;
+    // 突發事件中：下一題一定是那一類（作答時間也照那一類算）
+    p.kind = sg && from < sg.end ? sg.kind : p.fixed ?? adaptive(c, s, p, from, size[p.team]);
+    if (!p.fixed && !sg) PICKS[p.kind]++;
     const [a, b] = TIME[p.kind];
     p.at = Math.round(from + (a + Math.random() * (b - a)) * 1000 * (p.level === 'weak' ? 1.25 : 1));
   };
@@ -157,12 +161,26 @@ function game(seconds: number, specs: Record<PvpTeam, TeamSpec>) {
       continue;
     }
     // 突發事件：全員只做那一類，做完 2 題就等事件結束
+    const before = s.surge?.count ?? 0;
     pvpAdvance(c, s, p.at);
     if (s.result) break;
+    // 剛開始突發事件：手上別類的題目作廢（和伺服器一樣），全員從事件開始重新作答
+    if ((s.surge?.count ?? 0) !== before && s.surge?.cur) {
+      for (const q of people) plan(q, s.surge.cur.at);
+      continue;
+    }
+    // 等結算的人：事件結束了才選下一招（還沒抽題）
+    if (p.wait && !s.surge?.cur) {
+      p.wait = false;
+      plan(p, p.at);
+      continue;
+    }
     const cur = s.surge?.cur;
     if (cur) {
       if ((cur.by[String(p.seat)]?.n || 0) >= (c.surge?.per ?? 2)) {
-        p.at = cur.end + 500 + Math.random() * 3000;
+        // 做完 2 題：加分題不影響隊伍，模擬裡當作等結算（80% 或 40 秒就結算，每 2 秒看一次）
+        p.at = Math.min(cur.end, p.at + 2000) + 500 + Math.random() * 1000;
+        p.wait = true;
         continue;
       }
       p.kind = cur.kind;

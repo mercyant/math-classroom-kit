@@ -32,7 +32,7 @@ import { PK_COUNTDOWN_MS, decide, quizLocked, quizOver } from '../shared/quiz';
 import { drawPaper, drawReview, drawUnit, instantFeedback, instantFor, isCorrect, levelPairs, makeBot, newMatch, paperFor, quizRecord, quizView, restoreQuiz, runBank, score, sheetResult, viewRun, type QuizStore } from './quiz';
 import { analysisContext, analysisTaken, answerRaid, newQuestion, questionFor, raidBank, raidCorrect, raidHasAnalysis, skipRaid, raidCsvRows, raidOver, raidState, raidView, restoreRaid, type RaidStore } from './raid';
 import { newPvpRun, pvpAnswer, pvpCsvRows, pvpDraw, pvpElapsed, pvpJoin, pvpMove, pvpOrder, pvpOver, pvpPlayOf, pvpSetRole, pvpSetSign, pvpSize, pvpState, pvpTeams, pvpView, restorePvp, type PvpStore } from './raid-pvp';
-import { PVP_COUNTDOWN_MS, PVP_KIND_LEVEL, PVP_KINDS, PVP_LOCK_MS, PVP_LOCK_ULT_MS, PVP_SECONDS, PVP_TEAMS, pvpConfig, pvpMaxMs, pvpSurgeEarly, pvpSurgeLeft, type PvpKind, type PvpTeam } from '../shared/raid-pvp';
+import { PVP_COUNTDOWN_MS, PVP_KIND_LEVEL, PVP_KINDS, PVP_LOCK_MS, PVP_LOCK_ULT_MS, PVP_SECONDS, PVP_TEAMS, pvpConfig, pvpMaxMs, pvpSurgeEarly, type PvpKind, type PvpTeam } from '../shared/raid-pvp';
 import { RAID_ALL_KINDS, RAID_COUNTDOWN_MS, RAID_ROLES, raidConfig, type RaidDifficulty, type RaidKind, type RaidRole } from '../shared/raid';
 import { answerDuel, duelBank, duelCsvRows, duelJoin, duelOver, duelState, duelTeams, duelView, problemView, restoreDuel, startProblem, type DuelStore } from './duel';
 import { DUEL_COUNTDOWN_MS } from '../shared/duel';
@@ -2927,7 +2927,6 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           const kind = body.kind as PvpKind;
           if (sg) {
             assert(kind === sg.kind, `突發事件中只能做 ${CROSS_PVP_NAME[sg.kind]} 題`, 409);
-            assert(pvpSurgeLeft(run.pvp!.config, pvp.state, seatNo) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
           }
           assert(crossNextThrottle(`${session.id}:${seatNo}`, t), '太快了，等一下再試', 429);
           const want = CROSS_PVP_LEVEL[kind];
@@ -2971,7 +2970,6 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             await store.write(state);
             assert(false, `突發事件開始了！這一題不算，請改做 ${CROSS_PVP_NAME[sg.kind]} 題`, 409);
           }
-          assert(pvpSurgeLeft(run.pvp!.config, pvp.state, seatNo) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
         }
         const level = prev.cur?.level;
         const result = submitCross(run, s, seatNo, body, t);
@@ -3078,7 +3076,6 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
           assert(seat.role, '請先選角色', 409);
           if (sg) {
             assert(body.kind === sg.kind, `突發事件中只能做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
-            assert(pvpSurgeLeft(run.config, state0, user.seat!) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
           }
           const question = pvpDraw(bank, seat, body.kind, t);
           session.revision++;
@@ -3105,7 +3102,6 @@ export async function handleApi(request: Request, ctx: AppContext): Promise<Resp
             await store.write(state);
             assert(false, `突發事件開始了！這一題不算，請改做${PVP_KIND_LEVEL[sg.kind]}題`, 409);
           }
-          assert(pvpSurgeLeft(run.config, state0, user.seat!) > 0, '你這次的 2 題做完了，等其他同學做完就恢復戰鬥', 409);
         }
         const result = pvpAnswer(bank, run, s, user.seat!, integer(body.choice, 0, 5), t, !!sg);
         syncPvpRun(s);
