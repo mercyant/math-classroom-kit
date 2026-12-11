@@ -356,7 +356,7 @@ export function restorePvp(runsInput: unknown, playInput: unknown, seats: number
             const g = record(c.surge);
             assert(Array.isArray(g.pct) && g.pct.length >= 1 && g.pct.length <= 5, '紅藍魔王對決設定不正確');
             return {
-              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}), ...(g.maxBy !== undefined ? { maxBy: (() => { const m = record(g.maxBy); return Object.fromEntries(PVP_KINDS.map((k) => [k, integer(m[k], 1000, 600_000)])); })() } : {}) },
+              surge: { pct: g.pct.map((x) => integer(x, 1, 99)), ...Object.fromEntries(['jitter', 'warn', 'max', 'per', 'lock', 'heal', 'tie', 'atk', 'shield', 'gauge'].map((k) => [k, integer(g[k], 0, 1e7)])), ...(g.quorum !== undefined ? { quorum: integer(g.quorum, 1, 100) } : {}), ...(g.pause === 1 ? { pause: 1 as const } : {}), ...(g.maxBy !== undefined ? { maxBy: (() => { const m = record(g.maxBy); return Object.fromEntries(PVP_KINDS.map((k) => [k, integer(m[k], 1000, 600_000)])); })() } : {}) },
               seed: integer(c.seed ?? 1, 0, 2147483647),
             };
           })()

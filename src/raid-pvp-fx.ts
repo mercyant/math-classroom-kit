@@ -5,7 +5,7 @@
 // 節流：同時最多 6 發飛行中的普攻，其餘略過；動畫層的暫時效果最多 40 個；每個效果 animationend 後移除（另有計時器保險）。
 // prefers-reduced-motion: reduce：不飛行、不震動，只在目標閃一下。
 import './raid-pvp-fx.css';
-import { pvpOther, type PvpEvent, type PvpState, type PvpTeam } from '../shared/raid-pvp';
+import { pvpOther, type PvpConfig, type PvpEvent, type PvpState, type PvpTeam } from '../shared/raid-pvp';
 
 const MAX_PROJ = 6;
 const MAX_NODES = 40;
@@ -182,7 +182,7 @@ function keep(layer: HTMLElement, cls: string, team: PvpTeam, b: Box | null, on:
   place(el, b);
   return el;
 }
-function persistent(layer: HTMLElement, board: HTMLElement, s: PvpState, over: boolean) {
+function persistent(layer: HTMLElement, board: HTMLElement, s: PvpState, c: PvpConfig, over: boolean) {
   const t = s.surge?.cur ? s.surge.cur.at : s.t;
   for (const team of TEAMS) {
     const side = s.side[team];
@@ -194,7 +194,7 @@ function persistent(layer: HTMLElement, board: HTMLElement, s: PvpState, over: b
       if (n.textContent !== sec) n.textContent = sec;
       n.style.fontSize = `${Math.round(Math.max(28, Math.min(110, b.h * 0.42)))}px`;
     }
-    keep(layer, 'pvp-fx-low', team, b, !over && side.low, `<span class="glow"></span>${Array.from({ length: 9 }, (_, i) => `<i style="left:${6 + i * 11}%;--d:${(i * 260) % 1800}ms;--x:${(i % 3) * 8 - 8}px"></i>`).join('')}`);
+    keep(layer, 'pvp-fx-low', team, b, !over && side.low && side.hp < (c.hp * c.low) / 100, `<span class="glow"></span>${Array.from({ length: 9 }, (_, i) => `<i style="left:${6 + i * 11}%;--d:${(i * 260) % 1800}ms;--x:${(i % 3) * 8 - 8}px"></i>`).join('')}`);
   }
 }
 
@@ -202,14 +202,17 @@ function persistent(layer: HTMLElement, board: HTMLElement, s: PvpState, over: b
  * 每 0.25 秒由 updatePvpBoard 呼叫：fresh＝這次新出現的事件（第一次畫面時是空的，不會重播舊事件）。
  * host：大螢幕的外框（#raid-board-host／#cross-live-host），動畫層放在大螢幕後面一個。
  */
-export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, fresh: PvpEvent[]) {
+export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, c: PvpConfig, fresh: PvpEvent[]) {
   const layer = layerOf(host);
   const over = !!s.result || !!board.querySelector('[data-testid="pvp-result"]');
   if (over) {
     // 結束：常駐效果、飛行中的普攻收掉；已經在演的落點、大招讓它演完（各自到時間自己移除）
     layer.querySelectorAll(':scope > .pvp-fx-keep, :scope > .pvp-fx-proj, :scope > .pvp-fx-banner').forEach((x) => x.remove());
-    // 致勝的那一擊（和結算同一次更新到）：直接演出落點（不飛行），只演一次
-    const last = fresh.filter((e) => (e.k === 'ult' || e.k === 'atk' || e.k === 'surgeEnd') && (e.team || e.k === 'surgeEnd')).at(-1);
+    // 致勝的那一擊：直接演出落點（不飛行），每一場只演一次。
+    // 看整份戰況紀錄（本機預測和伺服器的事件序號可能重疊，這次新出現的事件裡不一定有造成傷害的那一筆）
+    if (layer.dataset.final) return;
+    layer.dataset.final = '1';
+    const last = s.log.filter((e) => (e.k === 'ult' || e.k === 'atk' || e.k === 'surgeEnd') && (e.team || e.k === 'surgeEnd')).at(-1);
     if (last?.k === 'ult') ult(layer, board, last, last.team!);
     else if (last?.k === 'atk') {
       const to = castleBox(layer, board, pvpOther(last.team!));
@@ -220,7 +223,8 @@ export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, fresh:
     }
     return;
   }
-  persistent(layer, board, s, over);
+  delete layer.dataset.final;
+  persistent(layer, board, s, c, over);
   for (const e of fresh.slice(-MAX_EVENTS)) {
     const team = e.team;
     switch (e.k) {

@@ -1572,7 +1572,7 @@ function studentPanel(a: Activity | undefined, index: number) {
     const html = quizCard();
     return `<div class="panel-scroll"><div id="student-answer" data-quiz-key="${esc(quizCardKey(html))}" data-quiz-q="${esc(quizQuestionKey())}">${html}</div><div id="class-events">${eventsHtml()}</div></div>`;
   }
-  if (s.raidLobby && !s.raid && !s.pvp)
+  if (s.raidLobby && !s.raid && !s.pvp && !s.activityOpen && !s.photoOpen)
     return `<div class="quiet-moment raid-lobby-wait" data-testid="raid-lobby-wait">${icon('bolt')}<h2>${s.raidLobby.mode === 'pvp' ? '紅藍對決' : '魔王戰'}馬上開始！</h2><p>你已經加入了，等老師按「開始」。開始後會倒數 5 秒${s.raidLobby.mode === 'pvp' ? '，分好隊伍後先選角色' : ''}。</p></div>`;
   if (s.pkLobby?.buzz && !pkTakenSeats(s.pkLobby).has(user!.seat!)) return `<div class="panel-scroll"><div id="student-answer">${pkBuzzCard()}</div></div>`;
   if (index !== s.slideIndex)

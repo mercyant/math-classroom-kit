@@ -119,6 +119,8 @@ export interface PvpSurgeConfig {
   max: number;
   /** 依題型的最長時間（2026-12-11 老師決定；沒有＝都用 max）。 */
   maxBy?: Record<PvpKind, number>;
+  /** 1＝事件中近期出招的時間窗（疲勞、陣型）也暫停（2026-12-11 起的新場次；舊場次沒有，重播照舊規則）。 */
+  pause?: 1;
   per: number;
   /** 每隊做完的人數達到隊伍人數的幾 %（無條件進位）就結算；沒有＝全員（2026-12-11 以前的場次）。 */
   quorum?: number;
@@ -166,7 +168,7 @@ export const PVP_TUNE = {
   lowGauge: 300,
   finalMs: 60_000,
   finalX: 150,
-  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 40_000, maxBy: { attack: 40_000, shield: 60_000, ultimate: 90_000 }, per: 2, quorum: 80, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50 } as PvpSurgeConfig | null,
+  surge: { pct: [25, 50, 75], jitter: 15_000, warn: 10_000, max: 40_000, maxBy: { attack: 40_000, shield: 60_000, ultimate: 90_000 }, per: 2, quorum: 80, lock: 2000, heal: 20, tie: 5, atk: 8, shield: 15_000, gauge: 50, pause: 1 } as PvpSurgeConfig | null,
 };
 
 /** 開戰的設定（存在這一場的紀錄裡，之後改數值不影響已經開打的場次）。tune：平衡模擬換數值用。 */
@@ -456,8 +458,10 @@ function endSurge(c: PvpConfig, s: PvpState, at: number) {
     if (side.ultAt !== null) side.ultAt += dur;
     if (side.orderAt !== null) side.orderAt += dur;
     // 近期出招（疲勞、陣型、連擊的時間窗）也一起暫停：事件前（含事件中送出的事件前題目，記在事件開始那一刻）的招式不會因為事件而過期
-    for (const r of side.recent) if (r.t <= cur.at) r.t += dur;
-    for (const r of side.busy) if (r.t <= cur.at) r.t += dur;
+    if (cfg.pause) {
+      for (const r of side.recent) if (r.t <= cur.at) r.t += dur;
+      for (const r of side.busy) if (r.t <= cur.at) r.t += dur;
+    }
   }
   const ok = { red: 0, blue: 0 };
   for (const [seat, x] of Object.entries(cur.by)) {
