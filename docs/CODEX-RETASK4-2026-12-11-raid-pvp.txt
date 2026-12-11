@@ -1,0 +1,5 @@
+你是資深程式審核者。請用繁體中文做第 5 輪複審：第 4 輪結果在 docs/CODEX-REREVIEW3-2026-12-11-raid-pvp.md（2 條新阻擋＋部分項目）。
+修正在 commit b6c25fa（git show b6c25fa）。唯讀審核：不要修改檔案、不要執行會寫入的指令、不要裝套件、不要啟動伺服器。功能從未部署。
+請逐條判斷第 4 輪問題是否已修（附檔案:行號），並檢查修正本身（PvpState.ws、pvpAct 更新最新人數、startSurge 用 s.ws、pvpTok／seat.seq、
+src/raid-pvp-act.ts 作答成功 fresh()、src/cross-live.ts 用 crossPvpLive）有沒有新問題。已列為已知限制的不必重提。
+輸出格式：## 第 4 輪問題逐條複核 / ## 新發現的阻擋 / ## 可記為已知限制。沒有阻擋就明寫「無阻擋項目」。
