@@ -210,9 +210,12 @@ export function pvpFx(host: HTMLElement, board: HTMLElement, s: PvpState, c: Pvp
     layer.querySelectorAll(':scope > .pvp-fx-keep, :scope > .pvp-fx-proj, :scope > .pvp-fx-banner').forEach((x) => x.remove());
     // 致勝的那一擊：直接演出落點（不飛行），每一場只演一次。
     // 看整份戰況紀錄（本機預測和伺服器的事件序號可能重疊，這次新出現的事件裡不一定有造成傷害的那一筆）
-    if (layer.dataset.final) return;
+    // 只在「這一次更新剛打倒城堡」時演（重新整理、時間到、老師手動結束都不演）；擊倒那一刻勝隊造成的傷害才算
+    const ko = fresh.find((e) => e.k === 'win');
+    if (layer.dataset.final || !ko || s.result === 'draw' || !s.result) return;
     layer.dataset.final = '1';
-    const last = s.log.filter((e) => (e.k === 'ult' || e.k === 'atk' || e.k === 'surgeEnd') && (e.team || e.k === 'surgeEnd')).at(-1);
+    const win = s.result;
+    const last = s.log.filter((e) => e.t === ko.t && e.team === win && (e.k === 'ult' || e.k === 'atk' || (e.k === 'surgeEnd' && e.sg?.kind === 'attack'))).at(-1);
     if (last?.k === 'ult') ult(layer, board, last, last.team!);
     else if (last?.k === 'atk') {
       const to = castleBox(layer, board, pvpOther(last.team!));
