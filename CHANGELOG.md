@@ -1,6 +1,13 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-14（Worker 版本 0d28e1fe；三心雙人大屏對戰・引導式解題版，main 1270272）
+
+- 老師試玩後說三心對戰不要用四選一，要仿其他大屏對戰「出題 → 引導式解題 → 拖拉式答案」。從主資料夾部署。部署前線上版本 cf96edfe（回退：`npx wrangler rollback cf96edfe-9309-4bb7-ad83-1666191e8a7b --env production`）。
+- 新增 #/games/center-steps（遊戲區「三角形的三心對戰」第一張卡）：① 選性質（選錯凍結 3 秒、該選項停用）② 把數字磚拖進算式格子（或點磚再點格子），填滿判定，錯的格子標紅、凍結 2.5 秒後退回 ③ 答案卡拖進答案框（錯了凍結 3 秒、該卡停用）。左右同子題型、同步數。預設 3 分鐘。原四選一版改名「快問快答」保留。
+- 審查：Codex 2 輪（docs/CODEX-REVIEW-20261214-center-steps.md 3 項必修已修；docs/CODEX-REREVIEW-20261214-center-steps.md 無阻擋）。npm run check 373／373；1920×1080 實測拖曳、點選、判定、換題，自動連續解 40 題全部可完成且版面不超出。
+- 冒煙：首頁、/api/config 200；正式站 index-DswM6rCM.js 與本機建置逐位元組相同。
+
 ## 已部署 — 2026-12-14（Worker 版本 cf96edfe；三角形的三心・雙人大屏對戰，main d91bcce）
 
 - 老師說「做完之後直接部署上線」（九年級三心課 10:30 要用）。從主資料夾部署，快轉合併 feat/g9-centers-duel。部署前線上版本 643de7a0（回退：`npx wrangler rollback 643de7a0-0d03-4df1-a494-e0cc4ae22fe2 --env production`）。
