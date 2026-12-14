@@ -42,7 +42,7 @@ const focusHtml = (f: (typeof CENTER_FOCUS)[number]) =>
 
 /** 遊戲活動頁的卡片 */
 export function centerDuelGameCardHtml(): string {
-  return `<article class="course-card cx-game-card xd-game-card" data-testid="game-center-duel"><div class="course-thumb xd-thumb"><span>九年級</span><strong>三<small>心</small></strong><em>雙人大屏・左右對戰</em></div><div class="course-details"><h3>三角形的三心（雙人大屏對戰）</h3><p>內心、外心、重心：定義、位置判斷、重心 2:1、內切圓與外接圓半徑、角度。左右各一題、同題型不同數字，點選作答；答錯凍結 3 秒並換題。</p><div class="course-meta">${icon('users')}大觸控螢幕，兩個人同時作答</div>${timePickerHtml('cd-card-time', 120)}<div class="fx-picker" role="group" aria-label="選擇重點">${CENTER_FOCUS.map((f, i) => `<a class="fx-option ${i === 0 ? 'primary' : ''}" href="#/games/center-duel?focus=${f.id}&time=120" data-center-focus="${f.id}" data-testid="open-center-${f.id}">${focusHtml(f)}</a>`).join('')}</div></div></article>`;
+  return `<article class="course-card cx-game-card xd-game-card" data-testid="game-center-duel"><div class="course-thumb xd-thumb"><span>九年級</span><strong>三<small>心</small></strong><em>雙人大屏・快問快答</em></div><div class="course-details"><h3>三角形的三心（快問快答・四選一）</h3><p>內心、外心、重心：定義、位置判斷、重心 2:1、內切圓與外接圓半徑、角度。左右各一題、同題型不同數字，點選作答；答錯凍結 3 秒並換題。</p><div class="course-meta">${icon('users')}大觸控螢幕，兩個人同時作答</div>${timePickerHtml('cd-card-time', 120)}<div class="fx-picker" role="group" aria-label="選擇重點">${CENTER_FOCUS.map((f, i) => `<a class="fx-option ${i === 0 ? 'primary' : ''}" href="#/games/center-duel?focus=${f.id}&time=120" data-center-focus="${f.id}" data-testid="open-center-${f.id}">${focusHtml(f)}</a>`).join('')}</div></div></article>`;
 }
 if (typeof document !== 'undefined')
   document.addEventListener('change', (e) => {
@@ -224,7 +224,8 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
     clearTimeout(waits[s]);
     const check = () => {
       if (!alive() || r !== round || phase === 'over' || phase === 'setup') return;
-      if (phase === 'paused' || gameNow() < target) return void (waits[s] = window.setTimeout(check, 50));
+      if (phase === 'paused' || gameNow() < target)
+        return void (waits[s] = window.setTimeout(check, 50));
       index[s]++;
       loadSide(s);
     };

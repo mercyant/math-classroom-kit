@@ -158,10 +158,197 @@
   font-weight: 900;
   pointer-events: none;
 }
+.cd-freeze span {
+  white-space: nowrap;
+}
 .cd-freeze[hidden] {
   display: none;
 }
 .cd-freeze b {
   font-size: 1.4em;
   font-variant-numeric: tabular-nums;
+}
+
+/* ───────────── 引導式解題版（src/center-steps-duel.ts） ───────────── */
+.cs-pad {
+  grid-template-rows: minmax(0, 1fr) auto;
+  touch-action: none;
+}
+.cs-head {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+}
+.cs-head .cd-q {
+  font-size: clamp(18px, min(1.7vw, 3vh), 34px);
+}
+.cs-pad[data-stage='prop'] .cs-head:not(:has(.cd-figure)) .cd-q {
+  font-size: clamp(22px, min(2.2vw, 4vh), 44px);
+  align-self: center;
+}
+.cs-body {
+  display: grid;
+  gap: clamp(6px, 0.8vmin, 12px);
+  font-size: clamp(18px, min(1.7vw, 3vh), 34px);
+}
+.cs-ask,
+.cs-step-title {
+  margin: 0;
+  font-weight: 900;
+  color: var(--ink-2, #334155);
+  font-size: 0.85em;
+}
+.cs-props {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(6px, 0.8vmin, 12px);
+}
+.cs-props.n3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cs-prop {
+  min-height: clamp(52px, 7.5vh, 96px);
+  padding: 6px 14px;
+  border: 3px solid #cbd5e1;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  touch-action: none;
+}
+.cs-prop:disabled {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.cs-tag {
+  justify-self: start;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #1f2a56;
+  font-size: 0.72em;
+  font-weight: 800;
+}
+.cs-lines {
+  display: grid;
+  gap: 2px;
+}
+.cs-line {
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #0f766e;
+}
+.cs-line::before {
+  content: '✓ ';
+}
+.cs-step {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fffbeb;
+  border: 2px dashed #f59e0b;
+}
+.cs-tpl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 1.15em;
+  font-weight: 800;
+}
+.cs-slot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6em;
+  min-height: 1.9em;
+  padding: 0 8px;
+  border: 3px dashed #94a3b8;
+  border-radius: 10px;
+  background: #fff;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.cs-slot.filled {
+  border-style: solid;
+  border-color: #1f2a56;
+  color: var(--ink);
+}
+.cs-slot.hover {
+  border-color: #2f80ed;
+  background: #dbeafe;
+}
+.cs-slot.bad {
+  border-color: var(--red);
+  background: #fee2e2;
+  color: var(--red);
+}
+.cs-slot.ans {
+  min-width: 8em;
+  font-size: 0.9em;
+}
+.cs-slot.ans.good {
+  border-color: var(--green);
+  background: #dcfce7;
+}
+.cs-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(6px, 0.8vmin, 12px);
+  justify-content: center;
+}
+.cs-tile {
+  min-width: 2.8em;
+  min-height: clamp(48px, 6.5vh, 84px);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #1f2a56;
+  color: #fff;
+  font: inherit;
+  font-size: 1.05em;
+  font-weight: 900;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 3px 0 #0b1230;
+}
+.cs-tile.selected {
+  outline: 4px solid #f59e0b;
+  outline-offset: 2px;
+}
+.cs-tile:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.cs-tray.answers .cs-tile {
+  background: #0f766e;
+  box-shadow: 0 3px 0 #064e3b;
+  min-width: 5em;
+}
+.cs-good {
+  margin: 0;
+  text-align: center;
+  font-weight: 900;
+  color: var(--green);
+  font-size: 1.3em;
+}
+.cs-ghost {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -60%);
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #1f2a56e6;
+  color: #fff;
+  font-size: clamp(20px, 1.8vw, 36px);
+  font-weight: 900;
+  pointer-events: none;
+}
+.cs-ghost[hidden] {
+  display: none;
 }

@@ -58,6 +58,7 @@ import { crossGameCardHtml, focusOptionHtml, renderCrossBoard } from './cross-bo
 import { crossDuelGameCardHtml, renderCrossDuel } from './cross-duel';
 import { quadDuelGameCardHtml, renderQuadDuel } from './quad-duel';
 import { centerDuelGameCardHtml, renderCenterDuel } from './center-duel';
+import { centerStepsGameCardHtml, renderCenterSteps } from './center-steps-duel';
 import { QUAD_TYPES, isQuadType } from '../shared/quad-duel';
 import { bindQuadDrag, fetchQuadNext, fitQuadCard, initQuadLive, maybeSettleQuad, mergeQuadPush, quadAct, quadBoardHtml, quadCardHtml, quadCardKey, quadEnsureScope, quadFormValue, quadLiveGameCardHtml, quadLocal, quadPanelHtml, quadPanelKey, quadTypeChanged, resetQuadLocal, updateQuadBoard, updateQuadCard } from './quad-live';
 import { crossAct, crossBoardHtml, updateCrossPvpBoard, crossCardHtml, crossEnsureScope, crossCardKey, crossFocusChanged, crossFocusValue, crossLiveGameCardHtml, crossLocal, crossPanelHtml, crossPanelKey, fetchNext, initCrossLive, maybeSettle, mergeCrossPush, resetCrossLocal, updateCrossBoard, updateCrossCard } from './cross-live';
@@ -484,12 +485,12 @@ function gamesStageHtml(raids: RaidGame[]) {
     return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>解一元二次方程式對戰</strong>（八年級 4-1、4-2）</span></div><section class="game-unit" data-testid="game-unit-g8-4"><div class="games-grid">${quadDuelGameCardHtml()}${quadLiveGameCardHtml(dashboard?.sessions || [])}</div></section>`;
   }
   if (gameCategory === 'center') {
-    return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>三角形的三心對戰</strong>（九年級）</span></div><section class="game-unit" data-testid="game-unit-g9-centers"><div class="games-grid">${centerDuelGameCardHtml()}</div></section>`;
+    return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>三角形的三心對戰</strong>（九年級）</span></div><section class="game-unit" data-testid="game-unit-g9-centers"><div class="games-grid">${centerStepsGameCardHtml()}${centerDuelGameCardHtml()}</div></section>`;
   }
   if (gameCategory === 'cross') {
     return `<div class="drill-bar">${btn('返回遊戲類別', 'game-cat', 'quiet', 'back', 'data-cat="root" data-testid="game-back-root"')}<span class="drill-crumb">遊戲區 / <strong>十字交乘對戰</strong>（八年級 3-2）</span></div><section class="game-unit" data-testid="game-unit-g8-3-2"><div class="games-grid">${crossGameCardHtml()}${crossLiveGameCardHtml(dashboard?.sessions || [])}${crossDuelGameCardHtml()}</div></section>`;
   }
-  return `<div class="drill-bar"><span class="drill-crumb"><strong>選擇遊戲類別</strong></span></div><div class="category-grid"><button type="button" class="category-card" data-action="game-cat" data-cat="raid" data-testid="game-category-raid"><div class="category-badge">魔王戰</div><div class="category-body"><strong>魔王戰：全班合作打怪</strong><span>整節重點題庫隨機抽題，全班 iPad 同時答題攻防</span><small>共 ${raids.length} 個單元可選 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="cross" data-testid="game-category-cross"><div class="category-badge">對戰</div><div class="category-body"><strong>十字交乘對戰（八上 3-2）</strong><span>大板教學工具、全班限時搶答、雙人大屏對戰</span><small>3 種互動玩法 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="quad" data-testid="game-category-quad"><div class="category-badge">對戰</div><div class="category-body"><strong>解一元二次方程式對戰（八上 4-1、4-2）</strong><span>雙人大屏對戰、全班連線對戰：先選方法，再拖拉做出計算過程（提公因式、乘法公式、十字交乘、配方法、公式解）</span><small>2 種互動玩法 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="center" data-testid="game-category-center"><div class="category-badge">對戰</div><div class="category-body"><strong>三角形的三心對戰（九年級）</strong><span>雙人大屏對戰：內心、外心、重心的定義、位置判斷、重心 2:1、內切圓與外接圓、角度</span><small>1 種互動玩法 ›</small></div></button></div>`;
+  return `<div class="drill-bar"><span class="drill-crumb"><strong>選擇遊戲類別</strong></span></div><div class="category-grid"><button type="button" class="category-card" data-action="game-cat" data-cat="raid" data-testid="game-category-raid"><div class="category-badge">魔王戰</div><div class="category-body"><strong>魔王戰：全班合作打怪</strong><span>整節重點題庫隨機抽題，全班 iPad 同時答題攻防</span><small>共 ${raids.length} 個單元可選 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="cross" data-testid="game-category-cross"><div class="category-badge">對戰</div><div class="category-body"><strong>十字交乘對戰（八上 3-2）</strong><span>大板教學工具、全班限時搶答、雙人大屏對戰</span><small>3 種互動玩法 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="quad" data-testid="game-category-quad"><div class="category-badge">對戰</div><div class="category-body"><strong>解一元二次方程式對戰（八上 4-1、4-2）</strong><span>雙人大屏對戰、全班連線對戰：先選方法，再拖拉做出計算過程（提公因式、乘法公式、十字交乘、配方法、公式解）</span><small>2 種互動玩法 ›</small></div></button><button type="button" class="category-card" data-action="game-cat" data-cat="center" data-testid="game-category-center"><div class="category-badge">對戰</div><div class="category-body"><strong>三角形的三心對戰（九年級）</strong><span>雙人大屏對戰：先選性質、拖數字做計算、再拖答案卡（內心、外心、重心）；另有四選一快問快答</span><small>2 種互動玩法 ›</small></div></button></div>`;
 }
 /** 解一元二次方程式類別：只換「全班連線對戰」卡片（上課中的課堂清單），保留老師已經選的課堂、題型、限時、分隊；雙人大屏卡片不動。 */
 function refreshQuadLiveCard() {
@@ -3828,6 +3829,11 @@ async function renderRoute() {
     if (/^\/games\/quad-duel(\?|$)/.test(currentRoute)) {
       // 解一元二次方程式雙人大屏對戰：純前端
       renderQuadDuel(app, currentRoute);
+      return;
+    }
+    if (currentRoute.startsWith('/games/center-steps')) {
+      // 三角形的三心雙人大屏對戰（引導式解題）：純前端
+      renderCenterSteps(app, currentRoute);
       return;
     }
     if (currentRoute.startsWith('/games/center-duel')) {
