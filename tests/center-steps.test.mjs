@@ -99,3 +99,26 @@ test('judge marks only the wrong slots', () => {
   const bad = { ...good, [slots[0]]: 'x' };
   assert.deepEqual([...P.judgeCenterStep(st, bad)], [slots[0]]);
 });
+
+test('position questions: both sides of a pair need the same amount of work', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const d = C.centerDuelDeck(seed, 'concept');
+    for (let i = 0; i < 30; i++) {
+      const [a, b] = d.pair(i);
+      assert.equal(
+        P.centerPlan(a).steps.length,
+        P.centerPlan(b).steps.length,
+        `${a.key} vs ${b.key}`,
+      );
+    }
+  }
+});
+
+test('usable properties are never offered as wrong choices', () => {
+  for (let s = 1; s <= 300; s++) {
+    const pos = P.centerPlan(C.centerItem('pos', s));
+    assert.ok(!pos.props.includes(P.PROP.rightO));
+    const area = P.centerPlan(C.centerItem('area', s));
+    assert.ok(!area.props.includes(P.PROP.median));
+  }
+});

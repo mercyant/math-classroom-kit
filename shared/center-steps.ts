@@ -118,6 +118,7 @@ export function centerPlan(item: CenterItem): CenterPlan {
       [PROP.bisect]: [PROP.bic],
       [PROP.median]: [PROP.equil],
       [PROP.equil]: [PROP.median],
+      [PROP.area]: [PROP.median],
     };
     const others = shuffle(
       r,
@@ -145,7 +146,7 @@ export function centerPlan(item: CenterItem): CenterPlan {
       const center = rest[0];
       const [A, B, C] = rest[1].split(',').map(Number);
       if (center !== '外心')
-        return plan(PROP.posIn, [], [PROP.posO, PROP.posIn, PROP.median, PROP.rightO]);
+        return plan(PROP.posIn, [], [PROP.posO, PROP.posIn, PROP.inR, PROP.boc]);
       const big = Math.max(A, B, C);
       const kind = big < 90 ? '銳角' : big === 90 ? '直角' : '鈍角';
       return plan(
@@ -163,7 +164,7 @@ export function centerPlan(item: CenterItem): CenterPlan {
             ],
           ),
         ],
-        [PROP.posO, PROP.posIn, PROP.median, PROP.rightO],
+        [PROP.posO, PROP.posIn, PROP.inR, PROP.boc],
       );
     }
     case 'area': {
@@ -336,7 +337,7 @@ export function centerPlan(item: CenterItem): CenterPlan {
         return plan(PROP.bisect, [
           step(
             r,
-            'BI、CI 是角平分線：∠B、∠C 是它們的 2 倍',
+            'BI、CI 是角平分線：∠ABC = 2∠IBC，∠ACB = 2∠ICB',
             ['∠B = 2 × ', S('x'), '° = ', S('B'), '°，∠C = 2 × ', S('y'), '° = ', S('C'), '°'],
             [x, 2 * x, y, 2 * y],
           ),
@@ -378,7 +379,7 @@ export function centerPlan(item: CenterItem): CenterPlan {
         return plan(PROP.boc, [
           step(
             r,
-            '圓心角是圓周角的 2 倍',
+            '同弧所對的圓心角是圓周角的 2 倍',
             ['∠BOC = 2 × ', S('a'), '° = ', S('x'), '°'],
             [a, 2 * a],
             [],
@@ -390,7 +391,12 @@ export function centerPlan(item: CenterItem): CenterPlan {
           step(r, '∠A 是 ∠BOC 的一半', ['∠A = ', S('b'), '° ÷ 2 = ', S('x'), '°'], [2 * a, a]),
         ]);
       return plan(PROP.boc, [
-        step(r, '圓心角是圓周角的 2 倍', ['∠BOC = 2 × ', S('a'), '° = ', S('b'), '°'], [a, 2 * a]),
+        step(
+          r,
+          '同弧所對的圓心角是圓周角的 2 倍',
+          ['∠BOC = 2 × ', S('a'), '° = ', S('b'), '°'],
+          [a, 2 * a],
+        ),
         step(
           r,
           'OB = OC，△OBC 是等腰三角形，兩底角相等',

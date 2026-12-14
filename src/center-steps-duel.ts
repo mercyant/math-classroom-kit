@@ -160,6 +160,9 @@ export function renderCenterSteps(app: HTMLElement, route: string): void {
     document.removeEventListener('visibilitychange', recheck);
     window.removeEventListener('focus', recheck);
     window.removeEventListener('hashchange', teardown);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
     stopTimers();
     round++;
   };
@@ -254,6 +257,7 @@ export function renderCenterSteps(app: HTMLElement, route: string): void {
   }
   function loadSide(s: CenterDuelSide) {
     const item = deck!.item(s, index[s]);
+    cancelDrag(s);
     st[s] = { ...fresh(), item, plan: centerPlan(item) };
     const el = pad(s);
     el.classList.remove('right', 'frozen');
@@ -379,7 +383,18 @@ export function renderCenterSteps(app: HTMLElement, route: string): void {
   /* ── 拖曳（每一邊一個指標） ── */
   const drag: Record<
     CenterDuelSide,
-    { id: number; tile: number; x0: number; y0: number; moving: boolean; text: string } | null
+    {
+      id: number;
+      tile: number;
+      x0: number;
+      y0: number;
+      moving: boolean;
+      text: string;
+      /** 拿起時的題目、階段、步驟：換了就作廢（磚的索引只在同一步有效） */
+      S: SideState;
+      stage: Stage;
+      stepIdx: number;
+    } | null
   > = { L: null, R: null };
   function cancelDrag(s: CenterDuelSide) {
     drag[s] = null;
@@ -416,18 +431,29 @@ export function renderCenterSteps(app: HTMLElement, route: string): void {
         y0: e.clientY,
         moving: false,
         text: tile.textContent || '',
+        S: st[s],
+        stage: st[s].stage,
+        stepIdx: st[s].stepIdx,
       };
       return;
     }
     const slot = t.closest<HTMLElement>('[data-slot]');
     if (slot) tapSlot(s, slot.dataset.slot!);
   });
-  root.addEventListener('pointermove', (e) => {
+  const dragValid = (s: CenterDuelSide) => {
+    const d = drag[s];
+    return !!d && d.S === st[s] && d.stage === st[s].stage && d.stepIdx === st[s].stepIdx;
+  };
+  const move = (e: PointerEvent) => {
+    if (!alive()) return teardown();
     for (const s of SIDES) {
       const d = drag[s];
       if (!d || d.id !== e.pointerId) continue;
-      if (!d.moving && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < DRAG_PX) return;
-      if (!canAct(s)) return cancelDrag(s);
+      if (!d.moving && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < DRAG_PX) continue;
+      if (!canAct(s) || !dragValid(s)) {
+        cancelDrag(s);
+        continue;
+      }
       d.moving = true;
       const g = $(`#cs-ghost-${s}`);
       g.textContent = d.text;
@@ -440,20 +466,24 @@ export function renderCenterSteps(app: HTMLElement, route: string): void {
         .forEach((x) => x !== hit && x.classList.remove('hover'));
       hit?.classList.add('hover');
     }
-  });
+  };
   const up = (e: PointerEvent) => {
     for (const s of SIDES) {
       const d = drag[s];
       if (!d || d.id !== e.pointerId) continue;
       const hit = d.moving && e.type === 'pointerup' ? slotAt(s, e.clientX, e.clientY) : null;
       const wasTap = !d.moving && e.type === 'pointerup';
+      const ok = dragValid(s);
       cancelDrag(s);
+      if (!ok) continue;
       if (hit) place(s, d.tile, hit.dataset.slot!);
       else if (wasTap) tapTile(s, d.tile);
     }
   };
-  root.addEventListener('pointerup', up);
-  root.addEventListener('pointercancel', up);
+  // 掛在 window：手指拖出遊戲區或視窗外放開也收得到
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 
   /* ── 一局 ── */
   function startRound(newSeed: number) {

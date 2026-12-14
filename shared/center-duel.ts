@@ -326,7 +326,7 @@ const genPos: Gen = (r) => {
   const ans =
     center !== '外心' ? inside : kind === 'acute' ? inside : kind === 'obtuse' ? outside : onMid;
   return {
-    key: `pos|${center}|${ang.A},${ang.B},${ang.C}`,
+    key: `pos${center === '外心' ? 'O' : 'I'}|${center}|${ang.A},${ang.B},${ang.C}`,
     prompt,
     ...textChoices(r, ans, [inside, outside, onMid, onVertex]),
   };
