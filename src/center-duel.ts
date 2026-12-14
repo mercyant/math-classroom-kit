@@ -224,7 +224,7 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
     clearTimeout(waits[s]);
     const check = () => {
       if (!alive() || r !== round || phase === 'over' || phase === 'setup') return;
-      if (gameNow() < target) return void (waits[s] = window.setTimeout(check, 50));
+      if (phase === 'paused' || gameNow() < target) return void (waits[s] = window.setTimeout(check, 50));
       index[s]++;
       loadSide(s);
     };
