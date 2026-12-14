@@ -187,3 +187,14 @@ test('deck: each pair uses the same sub-type (same steps) and, for calculations,
     }
   }
 });
+
+test('deck: every type actually appears in its focus (definition questions included)', () => {
+  for (const focus of ['concept', 'mix']) {
+    const seenTypes = new Set();
+    for (let seed = 1; seed <= 10; seed++) {
+      const d = C.centerDuelDeck(seed, focus);
+      for (let i = 0; i < 30; i++) seenTypes.add(d.pair(i)[0].type);
+    }
+    for (const t of C.centerTypesFor(focus)) assert.ok(seenTypes.has(t), `${focus} missing ${t}`);
+  }
+});

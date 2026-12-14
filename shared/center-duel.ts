@@ -282,7 +282,7 @@ const genDef: Gen = (r) => {
   const i = int(r, 0, DEF.length - 1);
   const [prompt, ans] = DEF[i];
   return {
-    key: `def${i}`,
+    key: `def|${i}`,
     prompt,
     ...textChoices(
       r,
