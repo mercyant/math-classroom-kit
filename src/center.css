@@ -1,0 +1,167 @@
+/* ───────────── 三角形的三心・雙人大屏對戰（src/center-duel.ts）；版面沿用 cross.css 的 xd-* ───────────── */
+.cd-focus-pick {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cd-pad {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(6px, 1vmin, 14px);
+  padding: clamp(6px, 1vmin, 14px);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 10px #1f2a5614;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.cd-q {
+  font-size: clamp(20px, min(2vw, 3.6vh), 40px);
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.cd-figure {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.cd-fig {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+.cd-pad:not(:has(.cd-figure)) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: center;
+}
+.cd-pad:not(:has(.cd-figure)) .cd-q {
+  align-self: center;
+  font-size: clamp(24px, min(2.4vw, 4.4vh), 48px);
+}
+.cd-fig .f-tri {
+  fill: #fff7e6;
+  stroke: #1f2a56;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.cd-fig .f-line,
+.cd-fig .f-med {
+  stroke: #475569;
+  stroke-width: 2;
+}
+.cd-fig .f-med {
+  stroke-dasharray: 7 5;
+}
+.cd-fig .f-thin {
+  fill: none;
+  stroke: #1f2a56;
+  stroke-width: 2;
+}
+.cd-fig .f-circ {
+  fill: none;
+  stroke: #2f80ed;
+  stroke-width: 2.5;
+}
+.cd-fig .f-dot {
+  fill: #e11d48;
+}
+.cd-fig .f-dot.small {
+  fill: #1f2a56;
+}
+.cd-fig .f-label {
+  font-size: 22px;
+  font-weight: 800;
+  fill: #1f2a56;
+}
+.cd-fig .f-label.center {
+  fill: #e11d48;
+}
+.cd-fig .f-label.num {
+  fill: #0f766e;
+  font-size: 20px;
+}
+.cd-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(6px, 1vmin, 14px);
+}
+.cd-choices.n3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cd-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: clamp(56px, 9vh, 110px);
+  padding: 6px 14px;
+  border: 3px solid #cbd5e1;
+  border-radius: 16px;
+  background: #f8fafc;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(20px, min(2vw, 3.6vh), 40px);
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s;
+}
+.cd-choice:active {
+  transform: scale(0.97);
+}
+.cd-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: #1f2a56;
+  color: #fff;
+  font-size: 0.8em;
+}
+.cd-choice.correct {
+  border-color: var(--green);
+  background: #dcfce7;
+}
+.cd-choice.correct .cd-letter {
+  background: var(--green);
+}
+.cd-choice.wrong {
+  border-color: var(--red);
+  background: #fee2e2;
+}
+.cd-choice.wrong .cd-letter {
+  background: var(--red);
+}
+.cd-pad.right {
+  box-shadow: 0 0 0 5px var(--green);
+}
+.cd-pad.frozen {
+  box-shadow: 0 0 0 5px var(--red);
+}
+.cd-freeze {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 6px 24px #0004;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--red);
+  color: #fff;
+  font-size: clamp(18px, 1.8vw, 32px);
+  font-weight: 900;
+  pointer-events: none;
+}
+.cd-freeze[hidden] {
+  display: none;
+}
+.cd-freeze b {
+  font-size: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
