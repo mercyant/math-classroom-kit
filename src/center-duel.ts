@@ -94,7 +94,7 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
     ).join('');
 
   app.className = 'cross-app cross-duel-app center-duel-app';
-  app.innerHTML = `<div class="xd-root cd-root" id="cd-root" data-testid="center-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>三角形的三心<small>雙人對戰</small></h1><span class="xd-focus-tag" id="cd-focus-tag"></span><div class="xd-timer" id="cd-timer" data-testid="cd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-cd="pause" id="cd-pause" data-testid="cd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-cd="end" id="cd-end" data-testid="cd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-cd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="cd-setup" data-testid="cd-setup"><div class="xd-panel"><h2>三角形的三心・雙人大屏對戰</h2><p>左右兩位同學同時作答，兩邊同一種題型、數字不同。點選答案：答對得 1 分；答錯凍結 3 秒並換題（不得分）。時間內答對題數多的獲勝。</p><h3>重點</h3><div class="fx-picker xd-focus-pick cd-focus-pick" role="group" aria-label="選擇重點" id="cd-focus-pick">${focusButtons()}</div><h3>時間</h3>${timePickerHtml('cd-time', time)}<button type="button" class="btn primary xd-start" data-cd="start" data-testid="cd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="cd-setup-back">${icon('back')}<span>返回遊戲活動</span></a></div></div></div><div class="xd-overlay xd-countdown" id="cd-countdown" data-testid="cd-countdown" hidden><span id="cd-count-num"></span></div><div class="xd-overlay xd-paused" id="cd-paused" data-testid="cd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-cd="resume" data-testid="cd-resume">${icon('play')}<span>繼續</span></button></div></div><div class="xd-overlay xd-result" id="cd-result" data-testid="cd-result" hidden><div class="xd-panel"><p class="xd-result-kicker" id="cd-kicker">時間到</p><h2 id="cd-result-title" data-testid="cd-result-title"></h2><div class="xd-result-scores"><div class="red"><span>${SIDE_LABEL.L}</span><b data-testid="cd-final-L">0</b><small>題</small></div><div class="blue"><span>${SIDE_LABEL.R}</span><b data-testid="cd-final-R">0</b><small>題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-cd="again" data-testid="cd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" data-cd="menu" data-testid="cd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
+  app.innerHTML = `<div class="xd-root cd-root" id="cd-root" data-testid="center-duel" data-phase="setup"><header class="cx-top xd-top"><a class="icon-btn" href="#/games" aria-label="返回遊戲活動" title="返回遊戲活動">${icon('back')}</a><h1>三角形的三心<small>雙人對戰</small></h1><span class="xd-focus-tag" id="cd-focus-tag"></span><div class="xd-timer" id="cd-timer" data-testid="cd-timer" role="timer" aria-label="剩下時間">${crossDuelClock(time * 1000)}</div><div class="xd-controls"><button type="button" class="btn secondary" data-cd="pause" id="cd-pause" data-testid="cd-pause" disabled>${icon('clock')}<span>暫停</span></button><button type="button" class="btn secondary" data-cd="end" id="cd-end" data-testid="cd-end" disabled>${icon('close')}<span>結束</span></button><button type="button" class="icon-btn" data-cd="fullscreen" aria-label="全螢幕" title="全螢幕">${icon('expand')}</button></div></header><main class="xd-arena">${sideHtml('L')}<div class="xd-divider" aria-hidden="true"></div>${sideHtml('R')}</main><div class="xd-overlay xd-setup" id="cd-setup" data-testid="cd-setup"><div class="xd-panel"><h2>三角形的三心・雙人大屏對戰</h2><p>左右兩位同學同時作答，兩邊同一種題型、數字不同。點選答案：答對得 1 分；答錯凍結 3 秒並換題（不得分）。時間內答對題數多的獲勝。</p><h3>重點</h3><div class="fx-picker xd-focus-pick cd-focus-pick" role="group" aria-label="選擇重點" id="cd-focus-pick">${focusButtons()}</div><h3>時間</h3>${timePickerHtml('cd-time', time)}<button type="button" class="btn primary xd-start" data-cd="start" data-testid="cd-start">${icon('play')}<span>開始</span></button><div class="xd-setup-links"><a class="btn quiet" href="#/games" data-testid="cd-setup-back">${icon('back')}<span>返回遊戲活動</span></a></div></div></div><div class="xd-overlay xd-countdown" id="cd-countdown" data-testid="cd-countdown" hidden><span id="cd-count-num"></span></div><div class="xd-overlay xd-paused" id="cd-paused" data-testid="cd-paused" hidden><div class="xd-panel"><h2>暫停中</h2><button type="button" class="btn primary" data-cd="resume" data-testid="cd-resume">${icon('play')}<span>繼續</span></button><button type="button" class="btn secondary" data-cd="end" data-testid="cd-paused-end">${icon('close')}<span>結束這一局</span></button></div></div><div class="xd-overlay xd-result" id="cd-result" data-testid="cd-result" hidden><div class="xd-panel"><p class="xd-result-kicker" id="cd-kicker">時間到</p><h2 id="cd-result-title" data-testid="cd-result-title"></h2><div class="xd-result-scores"><div class="red"><span>${SIDE_LABEL.L}</span><b data-testid="cd-final-L">0</b><small>題</small></div><div class="blue"><span>${SIDE_LABEL.R}</span><b data-testid="cd-final-R">0</b><small>題</small></div></div><div class="xd-result-actions"><button type="button" class="btn primary" data-cd="again" data-testid="cd-again">${icon('undo')}<span>再來一局</span></button><button type="button" class="btn secondary" data-cd="menu" data-testid="cd-menu">${icon('menu')}<span>回選單</span></button></div></div></div></div>`;
   const root = app.querySelector<HTMLElement>('#cd-root')!;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const alive = () => root.isConnected;
@@ -118,6 +118,8 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
     window.removeEventListener('focus', recheck);
     window.removeEventListener('hashchange', teardown);
     stopTimers();
+    // 開場倒數也停掉（step 會核對 round）
+    round++;
   };
   window.addEventListener('hashchange', teardown);
   document.addEventListener('visibilitychange', recheck);
@@ -210,20 +212,23 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
       const box = $(`#cd${s}-pad`).querySelector<HTMLElement>('.cd-freeze');
       if (!box || box.hidden) continue;
       box.querySelector('b')!.textContent = String(
-        Math.max(0, Math.ceil((freezeEnd[s] - now()) / 1000)),
+        Math.max(0, Math.ceil((freezeEnd[s] - gameNow()) / 1000)),
       );
     }
   }
+  /** 對戰時間（暫停的時間不算）：凍結與換題都用它，所以暫停時凍結也停住 */
+  const gameNow = () => timer.elapsed(now());
   function next(s: CenterDuelSide, ms: number) {
     const r = round;
+    const target = gameNow() + ms;
     clearTimeout(waits[s]);
-    waits[s] = window.setTimeout(() => {
+    const check = () => {
       if (!alive() || r !== round || phase === 'over' || phase === 'setup') return;
-      // 暫停中：等繼續後再換題
-      if (phase === 'paused') return next(s, 200);
+      if (gameNow() < target) return void (waits[s] = window.setTimeout(check, 50));
       index[s]++;
       loadSide(s);
-    }, ms);
+    };
+    waits[s] = window.setTimeout(check, Math.min(ms, 50));
   }
   function answer(s: CenterDuelSide, i: number) {
     if (busy[s] || !inTime()) return;
@@ -241,7 +246,7 @@ export function renderCenterDuel(app: HTMLElement, route: string): void {
       btns[i].classList.add('wrong');
       btns[item.answer].classList.add('correct');
       pad.classList.add('frozen');
-      freezeEnd[s] = now() + FREEZE_MS;
+      freezeEnd[s] = gameNow() + FREEZE_MS;
       const box = pad.querySelector<HTMLElement>('.cd-freeze')!;
       box.hidden = false;
       paintFreeze();

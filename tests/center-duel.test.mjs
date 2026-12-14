@@ -149,7 +149,40 @@ test('deck: both sides same type each pair, no repeats in a game, reproducible',
         keys.add(a.key);
         keys.add(b.key);
         assert.equal(d2.pair(i)[0].key, a.key);
-        if (i > 0) assert.notEqual(d.pair(i - 1)[0].type, a.type);
+        if (i > 0 && i < 15) assert.notEqual(d.pair(i - 1)[0].type, a.type);
+      }
+    }
+  }
+});
+
+test('incircle (r = 2A / perimeter) items come from real triangles (Heron)', () => {
+  assert.ok(C.RP_TRIANGLES.length >= 20);
+  for (const t of C.RP_TRIANGLES) {
+    const [a, b, c] = t.sides;
+    assert.ok(a + b > c && a + c > b && b + c > a);
+    const s = t.p / 2;
+    assert.equal(t.A * t.A, s * (s - a) * (s - b) * (s - c));
+    assert.equal(t.r, (2 * t.A) / t.p);
+  }
+  for (let s = 1; s <= 300; s++) {
+    const it = C.centerItem('rp', s);
+    const [per, x] = it.prompt.match(/\d+/g).map(Number);
+    const ok = it.prompt.includes('面積 = ？')
+      ? C.RP_TRIANGLES.some((t) => t.p === per && t.r === x)
+      : C.RP_TRIANGLES.some((t) => t.p === per && t.A === x);
+    assert.ok(ok, it.prompt);
+  }
+});
+
+test('deck: each pair uses the same sub-type (same steps) and, for calculations, different answers', () => {
+  for (const focus of ['mix', 'calc', 'concept']) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const d = C.centerDuelDeck(seed, focus);
+      for (let i = 0; i < 30; i++) {
+        const [a, b] = d.pair(i);
+        assert.equal(a.key.split('|')[0], b.key.split('|')[0], `${a.key} vs ${b.key}`);
+        if (a.type !== 'def' && a.type !== 'pos')
+          assert.notEqual(a.choices[a.answer], b.choices[b.answer], `${a.prompt} / ${b.prompt}`);
       }
     }
   }

@@ -266,7 +266,7 @@ const DEF: [string, (typeof CENTERS)[number]][] = [
   ['三角形三邊的中垂線交於一點，這個點是三角形的？', '外心'],
   ['三角形三個內角的角平分線交於一點，這個點是三角形的？', '內心'],
   ['三角形三條中線交於一點，這個點是三角形的？', '重心'],
-  ['三角形內到三個頂點距離都相等的點是？', '外心'],
+  ['到三角形三個頂點距離都相等的點是？', '外心'],
   ['三角形內到三邊距離都相等的點是？', '內心'],
   ['三角形外接圓的圓心是三角形的？', '外心'],
   ['三角形內切圓的圓心是三角形的？', '內心'],
@@ -429,14 +429,14 @@ const genRightR: Gen = (r) => {
   const R = c / 2;
   if (v === 0)
     return {
-      key: `rR0|${a},${b}`,
+      key: `rR0|${Math.min(a, b)},${Math.max(a, b)}`,
       prompt: `直角△ABC 中，∠C = 90°，AC = ${a}、BC = ${b}。△ABC 的外接圓半徑 = ？`,
       figure: rightFig(a, b, { circumcircle: true, sides: { CA: String(a), BC: String(b) } }),
       ...numericChoices(r, R, [c, a / 2, b / 2, (a + b) / 2, (a + b - c) / 2]),
     };
   if (v === 1)
     return {
-      key: `rR1|${a},${b}`,
+      key: `rR1|${Math.min(a, b)},${Math.max(a, b)}`,
       prompt: `直角△ABC 中，∠C = 90°，AC = ${a}、BC = ${b}，O 是△ABC 的外心。OC = ？`,
       figure: rightFig(a, b, {
         circumcircle: true,
@@ -459,7 +459,7 @@ const genRightr: Gen = (r) => {
   const [a, b] = r() < 0.5 ? [p, q] : [q, p];
   const ri = (a + b - c) / 2;
   return {
-    key: `rr|${a},${b}`,
+    key: `rr|${Math.min(a, b)},${Math.max(a, b)}`,
     prompt: `直角△ABC 中，∠C = 90°，AC = ${a}、BC = ${b}、AB = ${c}。△ABC 的內切圓半徑 = ？`,
     figure: rightFig(a, b, {
       incircle: true,
@@ -470,12 +470,31 @@ const genRightr: Gen = (r) => {
 };
 
 /** 一般三角形：r = 2A ÷ 周長；A = r × 周長 ÷ 2 */
+/** 真的存在的三角形：整數邊（≤ 40）、海龍公式面積是整數、內切圓半徑是整數（2～8） */
+export const RP_TRIANGLES: { sides: [number, number, number]; p: number; A: number; r: number }[] =
+  (() => {
+    const out: { sides: [number, number, number]; p: number; A: number; r: number }[] = [];
+    for (let a = 3; a <= 40; a++)
+      for (let b = a; b <= 40; b++)
+        for (let c = b; c < a + b && c <= 40; c++) {
+          const p = a + b + c;
+          const s = p / 2;
+          const sq = s * (s - a) * (s - b) * (s - c);
+          const A = Math.round(Math.sqrt(sq));
+          if (A * A !== sq || A <= 0) continue;
+          const r = (2 * A) / p;
+          if (Number.isInteger(r) && r >= 2 && r <= 8) out.push({ sides: [a, b, c], p, A, r });
+        }
+    return out;
+  })();
 const genRP: Gen = (r) => {
-  const ri = int(r, 2, 6);
-  const p = int(r, 6, 20) * 2;
-  const A = (ri * p) / 2;
+  const t = pick(r, RP_TRIANGLES);
+  const [ri, p, A] = [t.r, t.p, t.A];
+  // 依實際三邊畫圖：B 在原點、C 在 x 軸（BC = 最長邊）
+  const [x, y, z] = t.sides; // x ≤ y ≤ z
+  const ax = (z * z + y * y - x * x) / (2 * z); // AB = y、AC = x
   const fig = triangleSvg(
-    { A: [1.4, 3.2], B: [0, 0], C: [4.4, 0] },
+    { A: [ax, Math.sqrt(Math.max(0, y * y - ax * ax))], B: [0, 0], C: [z, 0] },
     { incircle: true, centerLabel: { name: 'I', at: 'in' } },
   );
   if (r() < 0.5)
@@ -683,10 +702,19 @@ export function centerDuelDeck(seed: number, focus: CenterFocusId): CenterDuelDe
   const r = centerRng(seed ^ 0x9e3779b9);
   let sub = 0;
   let last = '';
-  const fresh = (type: string, avoidKey = ''): CenterItem | null => {
-    for (let i = 0; i < 40; i++) {
+  /** 子題型：鍵的「|」前面（例如 med3、rR0）；同一對兩邊一定同一個子題型（同樣的步驟） */
+  const subOf = (it: CenterItem) => it.key.split('|')[0];
+  const textType = (t: string) => t === 'def' || t === 'pos';
+  const fresh = (type: string, partner?: CenterItem): CenterItem | null => {
+    for (let i = 0; i < 300; i++) {
       const it = centerItem(type, (seed * 31 + ++sub * 7919) >>> 0);
-      if (!seen.has(it.key) && it.key !== avoidKey) return it;
+      if (seen.has(it.key)) continue;
+      if (partner) {
+        if (it.key === partner.key || subOf(it) !== subOf(partner)) continue;
+        // 計算題：兩邊的答案不能一樣（避免同一組數字只是對調）
+        if (!textType(type) && it.choices[it.answer] === partner.choices[partner.answer]) continue;
+      }
+      return it;
     }
     return null;
   };
@@ -695,11 +723,13 @@ export function centerDuelDeck(seed: number, focus: CenterFocusId): CenterDuelDe
       r,
       types.filter((t) => t !== last),
     );
-    if (types.length === 1 || !order.length) order.push(...types);
+    // 其他題型都出不出新題時，最後才允許和上一對同型
+    if (last && types.includes(last)) order.push(last);
+    else if (!order.length) order.push(...types);
     for (const t of order) {
       const a = fresh(t);
       if (!a) continue;
-      const b = fresh(t, a.key);
+      const b = fresh(t, a);
       if (!b) continue;
       last = t;
       seen.add(a.key);
