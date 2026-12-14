@@ -1,6 +1,13 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-14（Worker 版本 cf96edfe；三角形的三心・雙人大屏對戰，main d91bcce）
+
+- 老師說「做完之後直接部署上線」（九年級三心課 10:30 要用）。從主資料夾部署，快轉合併 feat/g9-centers-duel。部署前線上版本 643de7a0（回退：`npx wrangler rollback 643de7a0-0d03-4df1-a494-e0cc4ae22fe2 --env production`）。
+- 遊戲區新增「三角形的三心對戰（九年級）」：#/games/center-duel。左右各一題、同子題型不同數字，點選作答；答錯凍結 3 秒、標出正解後換題不得分；1／2／3 分鐘；重點可選綜合、觀念、計算。10 種題型（定義與等距、位置判斷、重心面積、重心 2:1、直角三角形外心、直角三角形內切圓、r = 2A ÷ 周長、內心角度、外心角度、正三角形三心），計算題附 SVG 圖。
+- 審查：Codex 2 輪（見 docs/REVIEW-20261214-center-duel.md），阻擋項全部修正。npm run check 367／367；單元測試用題目數字獨立驗算每題答案。
+- 冒煙：首頁、/api/config 200；正式站 index-SEOThAuW.js 與本機建置逐位元組相同。
+
 ## 已部署 — 2026-12-14（Worker 版本 643de7a0；雷射筆按住才顯示，合併 feat/stage-focus aefee8c → main a8002af）
 
 - 老師說「部署」，並對雷射筆修正說「上線」。從主資料夾部署。部署前線上版本 c9358f38（回退：`npx wrangler rollback c9358f38-fb3f-4155-875b-a3819d66667c --env production`）。
