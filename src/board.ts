@@ -11,6 +11,7 @@ export class Whiteboard {
   private undoStack: Stroke[][] = [];
   private active: Stroke | null = null;
   private pointerId: number | null = null;
+  private pointerKind = ''; // 按住中的指標類型（mouse／pen／touch）
   private canvas: HTMLCanvasElement;
   private context: CanvasRenderingContext2D;
   private resize: ResizeObserver;
@@ -19,7 +20,7 @@ export class Whiteboard {
   /** 雷射筆軌跡；s 是第幾筆（筆抬起再放下就是新的一筆，兩筆之間不連線）。 */
   private trail: { x: number; y: number; t: number; s: number }[] = [];
   private trailStroke = 0;
-  private tip: { x: number; y: number } | null = null; // 雷射筆目前位置（游標停在投影片上時一直顯示紅點）
+  private tip: { x: number; y: number } | null = null; // 雷射筆目前位置（只有按住時顯示紅點，抬起就消失）
   private raf = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private pending = false;
@@ -49,15 +50,24 @@ export class Whiteboard {
     this.canvas.addEventListener('pointerup', this.up);
     this.canvas.addEventListener('pointercancel', this.up);
     this.canvas.addEventListener('lostpointercapture', this.up);
-    this.canvas.addEventListener('pointerleave', () => {
-      if (this.pointerId === null) this.effect.style.background = '';
-      this.tip = null;
-      if (!this.raf) this.raf = requestAnimationFrame(this.drawTrail);
+    this.canvas.addEventListener('pointerleave', (e) => {
+      if (this.pointerId === null) {
+        this.effect.style.background = '';
+        return;
+      }
+      if (e.pointerId !== this.pointerId) return; // 另一根手指離開，不影響按住中的這一筆
+      // 按住中的指標離開畫布、又沒有捕捉（捕捉失敗）：之後收不到它的 pointerup，當作這一筆結束
+      if (!this.canvas.hasPointerCapture(e.pointerId)) this.finish();
     });
+    // pointerup／pointercancel 送到別的元素（捕捉失敗）或視窗失焦：一樣收尾，紅點、游標不會卡住
+    window.addEventListener('pointerup', this.up, true);
+    window.addEventListener('pointercancel', this.up, true);
+    window.addEventListener('blur', this.blur);
     this.setTool('cursor');
     this.paint();
   }
   setTool(tool: Tool) {
+    this.commit(); // 按住中換工具：先用原本的工具收尾，新工具不會接著用上一個工具的按住狀態
     this.tool = tool;
     this.canvas.style.pointerEvents = tool === 'cursor' ? 'none' : 'auto';
     this.canvas.style.cursor =
@@ -66,14 +76,13 @@ export class Whiteboard {
         : tool === 'erase'
           ? 'cell'
           : tool === 'laser'
-            ? 'none'
+            ? 'crosshair' // 沒按下時要看得到游標；按住時才換成紅點（down 會隱藏游標）
             : 'default';
     this.effect.style.background = '';
-    if (tool !== 'laser') {
-      this.trail = [];
-      this.tip = null;
-      if (!this.raf) this.raf = requestAnimationFrame(this.drawTrail);
-    }
+    // 換工具（包括重選雷射）都把雷射軌跡與紅點清掉
+    this.trail = [];
+    this.tip = null;
+    if (!this.raf) this.raf = requestAnimationFrame(this.drawTrail);
   }
   setRemote(strokes: Stroke[]) {
     if (!this.pending && !this.active && !this.inFlight) {
@@ -92,7 +101,9 @@ export class Whiteboard {
     // 觸控大螢幕／觸控筆的 pointerId 常常重複使用：上一筆的 pointerup 漏掉時（筆抬太快、滑出邊緣），
     // 先把上一筆收尾，否則新的一筆會接在舊的後面，畫出一條把兩筆連起來的線。
     if (this.pointerId !== null) {
-      if (this.pointerId === e.pointerId || e.pointerType !== 'touch') this.finish();
+      // 新的「主要觸點」代表畫面上已經沒有其他手指：上一根手指的結束事件整個漏掉了，先收尾再接受這一筆
+      // （只限上一個也是手指；觸控筆和第一根手指可以同時是各自的主要指標，手指不能搶走筆）
+      if (this.pointerId === e.pointerId || e.pointerType !== 'touch' || (e.isPrimary && this.pointerKind === 'touch')) this.finish();
       else return; // 另一根手指（多點觸控）不畫
     }
     if (e.button !== 0) return;
@@ -101,7 +112,11 @@ export class Whiteboard {
       return;
     }
     this.pointerId = e.pointerId;
-    if (this.tool === 'laser') this.trailStroke++; // 新的一筆雷射軌跡，不和上一筆連起來
+    this.pointerKind = e.pointerType;
+    if (this.tool === 'laser') {
+      this.trailStroke++; // 新的一筆雷射軌跡，不和上一筆連起來
+      this.canvas.style.cursor = 'none'; // 按住時只看紅點
+    }
     try {
       this.canvas.setPointerCapture(e.pointerId); // 指標已經不存在時會丟錯（例如筆剛離開螢幕）
     } catch {}
@@ -123,20 +138,31 @@ export class Whiteboard {
   private move = (e: PointerEvent) => {
     if (this.pointerId !== null && this.pointerId !== e.pointerId) return;
     const p = this.point(e);
-    if (this.tool === 'laser') {
-      const t = performance.now(),
-        last = this.trail[this.trail.length - 1];
-      // 觸控螢幕沒有懸停：筆離開又在別處出現（中間停超過 0.15 秒）也算新的一筆
-      if (last && last.s === this.trailStroke && t - last.t > 150) this.trailStroke++;
+    if (this.tool === 'spot')
+      this.effect.style.background = `radial-gradient(circle 120px at ${p.x * 100}% ${p.y * 100}%, transparent 96%, #102725b8 100%)`;
+    // 筆已經離開螢幕但沒收到 pointerup：當作這一筆結束（先判斷再記錄，懸停的點不會被畫進去）。
+    // 雷射看主鍵（buttons & 1）：滑鼠還按著右鍵、觸控筆還按著側鍵但主鍵已放開，也算放開。
+    if (this.pointerId !== null && e.pointerType !== 'touch' && (this.tool === 'laser' ? (e.buttons & 1) === 0 : e.buttons === 0))
+      return this.finish();
+    // 雷射：先按著右鍵（或觸控筆側鍵）再按主鍵，瀏覽器只送 pointermove（不送 pointerdown）：這時也開始一筆
+    // （button === 0 表示這個事件就是主鍵「由放開變按下」；一般拖曳的 pointermove 是 -1，失焦或換工具後不會自己重新啟動）
+    if (this.tool === 'laser' && this.pointerId === null && e.pointerType !== 'touch' && e.button === 0 && e.buttons & 1) {
+      this.pointerId = e.pointerId;
+      this.pointerKind = e.pointerType;
+      this.trailStroke++;
+      this.canvas.style.cursor = 'none';
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    // 雷射筆只在按住（滑鼠左鍵、手指或筆尖接觸）時記錄軌跡和顯示紅點；懸停不顯示
+    if (this.tool === 'laser' && this.pointerId !== null) {
+      const t = performance.now();
       this.trail.push({ ...p, t, s: this.trailStroke });
       this.tip = p;
       if (!this.raf) this.raf = requestAnimationFrame(this.drawTrail);
     }
-    if (this.tool === 'spot')
-      this.effect.style.background = `radial-gradient(circle 120px at ${p.x * 100}% ${p.y * 100}%, transparent 96%, #102725b8 100%)`;
     if (this.pointerId === null) return;
-    // 筆已經離開螢幕但沒收到 pointerup（buttons 變成 0）：當作這一筆結束
-    if (e.buttons === 0 && e.pointerType !== 'touch') return this.finish();
     if (this.tool === 'pen' && this.active) {
       // 用合併事件取得兩次畫面更新之間的所有點，快速書寫時筆跡才不會變成折線；太近的點略過（控制點數）
       const r = this.canvas.getBoundingClientRect();
@@ -157,6 +183,7 @@ export class Whiteboard {
       this.paint();
     }
   };
+  private blur = () => this.finish();
   private up = (e: PointerEvent) => {
     if (this.pointerId !== e.pointerId) return;
     this.finish();
@@ -166,7 +193,12 @@ export class Whiteboard {
     const id = this.pointerId;
     if (id === null) return;
     this.pointerId = null;
-    if (this.tool === 'laser') this.trailStroke++; // 抬筆：下一筆重新開始
+    if (this.tool === 'laser') {
+      this.trailStroke++; // 抬筆：下一筆重新開始
+      this.tip = null; // 紅點立刻消失，軌跡照常淡出
+      this.canvas.style.cursor = 'crosshair';
+      if (!this.raf) this.raf = requestAnimationFrame(this.drawTrail);
+    }
     const ended = this.active;
     this.active = null;
     try {
@@ -175,12 +207,13 @@ export class Whiteboard {
     if (ended) this.paint(); // 收尾時整頁重畫一次（平滑曲線）
     if (this.tool === 'pen' || this.tool === 'erase') this.changed();
   }
-  /** 雷射筆：每一段依存在時間變細、變淡；最新的點是發光的紅點。軌跡淡完就停止重畫。 */
+  /** 雷射筆：每一段依存在時間變細、變淡；按住時最新的點是發光的紅點。軌跡淡完就停止重畫（停之前這一格已清空）。 */
   private drawTrail = () => {
     this.raf = 0;
     const now = performance.now();
     this.trail = this.trail.filter((q) => now - q.t < LASER_TRAIL_MS);
-    const rect = this.stage.getBoundingClientRect(),
+    // 用雷射畫布本身的大小（不含投影片區的邊框），和座標換算用的白板畫布一致
+    const rect = this.laser.getBoundingClientRect(),
       ratio = window.devicePixelRatio || 1;
     const w = Math.round(rect.width * ratio),
       h = Math.round(rect.height * ratio);
@@ -226,7 +259,8 @@ export class Whiteboard {
       c.arc(x, y, 16, 0, Math.PI * 2);
       c.fill();
     }
-    if (this.trail.length) this.raf = requestAnimationFrame(this.drawTrail);
+    // 還有軌跡在淡出、或按住不動時紅點要保持：繼續重畫；否則這一格已經清空，停止
+    if (this.trail.length || this.tip) this.raf = requestAnimationFrame(this.drawTrail);
   };
   private changed() {
     this.pending = true;
@@ -358,6 +392,9 @@ export class Whiteboard {
   destroy() {
     clearTimeout(this.timer);
     cancelAnimationFrame(this.raf);
+    window.removeEventListener('pointerup', this.up, true);
+    window.removeEventListener('pointercancel', this.up, true);
+    window.removeEventListener('blur', this.blur);
     this.resize.disconnect();
     this.canvas.remove();
     this.effect.remove();
