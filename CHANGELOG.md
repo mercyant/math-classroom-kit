@@ -1,6 +1,14 @@
 # 版本紀錄
 
 
+## 已部署 — 2026-12-14（Worker 版本 643de7a0；雷射筆按住才顯示，合併 feat/stage-focus aefee8c → main a8002af）
+
+- 老師說「部署」，並對雷射筆修正說「上線」。從主資料夾部署。部署前線上版本 c9358f38（回退：`npx wrangler rollback c9358f38-fb3f-4155-875b-a3819d66667c --env production`）。
+- 雷射筆只有按住（滑鼠左鍵、手指、筆尖接觸）時才有紅點與軌跡；放開後紅點立刻消失、軌跡 2.5 秒淡出後清空。漏掉放開事件、多指、筆與手指同時等情況都會正確收尾。審核見 `docs/REVIEW-2026-12-09-laser.md`（Codex 4 輪，最後一輪無阻擋）。
+- 合併時 CHANGELOG 衝突：保留 main 的紀錄，移除分支上舊的「未部署」標題。
+- 部署前：`npm run check` 362／362；e2e laser＋radicals＋stage-focus 17／17（單一 worker）。
+- 冒煙：首頁、`/m/`、`/api/config` 200；`/api/mastery` 401（未登入，正常）；正式站 index-DR8eKSqs.js 與本機建置逐位元組相同。
+
 ## 已部署 — 2026-12-12（Worker 版本 c9358f38；解一元二次方程式・全班連線對戰＋紅藍對決試玩回饋，main 9884fd2）
 
 - 老師說「部署」，回覆的是協調者「紅藍對決會部署，全班連線對戰要一起部署嗎？」。
